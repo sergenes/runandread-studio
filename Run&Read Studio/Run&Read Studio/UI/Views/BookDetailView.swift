@@ -8,12 +8,19 @@
 import SwiftUI
 
 struct BookDetailView: View {
-    let book: Book
+    @Binding var book: Book
+    @State private var showingSampleGeneration = false
+    @State private var showingProviderSettings = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             // Header
             headerView
+
+            Divider()
+
+            // TTS Configuration Section
+            ttsConfigurationSection
 
             Divider()
 
@@ -34,6 +41,14 @@ struct BookDetailView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.appSurface)
+        .sheet(isPresented: $showingSampleGeneration) {
+            SampleGenerationView(book: book) { profile in
+                book.generationProfile = profile
+            }
+        }
+        .sheet(isPresented: $showingProviderSettings) {
+            ProviderSettingsView()
+        }
     }
 
     private var headerView: some View {
@@ -90,6 +105,188 @@ struct BookDetailView: View {
         } else {
             return "\(minutes)m estimated"
         }
+    }
+
+    // MARK: - TTS Configuration Section
+
+    private var ttsConfigurationSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Text-to-Speech Configuration")
+                .font(.headline)
+
+            if let profile = book.generationProfile {
+                configuredProfileView(profile: profile)
+            } else {
+                unconfiguredView
+            }
+        }
+    }
+
+    private func configuredProfileView(profile: GenerationProfile) -> some View {
+        VStack(spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Provider: \(profile.providerId)")
+                        .font(.subheadline)
+                        .foregroundColor(.appPrimary)
+
+                    Text("Voice: \(profile.voiceId) • Speed: \(String(format: "%.2fx", profile.voiceRate))")
+                        .font(.caption)
+                        .foregroundColor(.appPrimary.opacity(0.7))
+                }
+
+                Spacer()
+
+                ActionButton(title: "Change", style: .secondary) {
+                    showingSampleGeneration = true
+                }
+                .frame(width: 100)
+            }
+            .padding()
+            .background(Color.appSurface.opacity(0.5))
+            .cornerRadius(8)
+
+            // Estimates
+            if let estimates = calculateEstimates(for: profile) {
+                estimatesView(estimates: estimates)
+            }
+        }
+    }
+
+    private var unconfiguredView: some View {
+        VStack(spacing: 12) {
+            Text("Configure TTS settings to generate audio")
+                .font(.subheadline)
+                .foregroundColor(.appPrimary.opacity(0.7))
+
+            HStack(spacing: 12) {
+                ActionButton(title: "Configure Provider", style: .secondary) {
+                    showingProviderSettings = true
+                }
+
+                ActionButton(title: "Generate Sample", style: .primary) {
+                    showingSampleGeneration = true
+                }
+            }
+        }
+        .padding()
+        .background(Color.appSurface.opacity(0.5))
+        .cornerRadius(8)
+    }
+
+    private func estimatesView(estimates: BookEstimates) -> some View {
+        HStack(spacing: 16) {
+            EstimateCard(
+                icon: "clock",
+                label: "Duration",
+                value: estimates.formattedDuration
+            )
+
+            EstimateCard(
+                icon: "dollarsign.circle",
+                label: "Cost",
+                value: estimates.formattedCost
+            )
+
+            if let wallTime = estimates.formattedWallTime {
+                EstimateCard(
+                    icon: "hourglass",
+                    label: "Time",
+                    value: wallTime
+                )
+            }
+        }
+    }
+
+    private func calculateEstimates(for profile: GenerationProfile) -> BookEstimates? {
+        let estimationService = DefaultEstimationService()
+
+        // Get provider for pricing
+        guard let provider = ProviderManager.shared.getProvider(for: profile.providerId) else {
+            return nil
+        }
+
+        let duration = estimationService.estimateDuration(
+            characterCount: book.totalCharacterCount,
+            voiceRate: profile.voiceRate
+        )
+
+        let cost = estimationService.estimateCost(
+            characterCount: book.totalCharacterCount,
+            pricingModel: provider.pricingModel
+        )
+
+        return BookEstimates(
+            duration: duration,
+            cost: cost,
+            wallTime: nil
+        )
+    }
+}
+
+struct BookEstimates {
+    let duration: Double
+    let cost: Decimal
+    let wallTime: ClosedRange<TimeInterval>?
+
+    var formattedDuration: String {
+        let hours = Int(duration) / 3600
+        let minutes = (Int(duration) % 3600) / 60
+
+        if hours > 0 {
+            return "\(hours)h \(minutes)m"
+        } else {
+            return "\(minutes)m"
+        }
+    }
+
+    var formattedCost: String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = "USD"
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        return formatter.string(from: cost as NSDecimalNumber) ?? "$0.00"
+    }
+
+    var formattedWallTime: String? {
+        guard let range = wallTime else { return nil }
+        let minHours = Int(range.lowerBound) / 3600
+        let maxHours = Int(range.upperBound) / 3600
+
+        if minHours > 0 {
+            return "\(minHours)-\(maxHours)h"
+        } else {
+            let minMins = Int(range.lowerBound) / 60
+            let maxMins = Int(range.upperBound) / 60
+            return "\(minMins)-\(maxMins)m"
+        }
+    }
+}
+
+private struct EstimateCard: View {
+    let icon: String
+    let label: String
+    let value: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon)
+                .foregroundColor(.accentColor)
+                .font(.title3)
+
+            Text(value)
+                .font(.headline)
+                .foregroundColor(.appPrimary)
+
+            Text(label)
+                .font(.caption)
+                .foregroundColor(.appPrimary.opacity(0.6))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Color.appSurface.opacity(0.5))
+        .cornerRadius(8)
     }
 }
 
@@ -148,17 +345,17 @@ private struct ChapterCard: View {
 // MARK: - Previews
 
 #Preview("Book Detail") {
-    BookDetailView(book: MockData.sampleBook1)
+    BookDetailView(book: .constant(MockData.sampleBook1))
         .frame(width: 600, height: 700)
 }
 
 #Preview("Book with Multiple Chapters") {
-    BookDetailView(book: MockData.sampleBook1)
+    BookDetailView(book: .constant(MockData.sampleBook1))
         .frame(width: 600, height: 700)
 }
 
 #Preview("Dark Mode") {
-    BookDetailView(book: MockData.sampleBook2)
+    BookDetailView(book: .constant(MockData.sampleBook2))
         .frame(width: 600, height: 700)
         .preferredColorScheme(.dark)
 }

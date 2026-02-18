@@ -37,8 +37,8 @@ struct MainView: View {
             sidebarView
         } detail: {
             // Detail view
-            if let selectedBook = libraryViewModel.selectedBook {
-                BookDetailView(book: selectedBook)
+            if let index = libraryViewModel.books.firstIndex(where: { $0.id == libraryViewModel.selectedBook?.id }) {
+                BookDetailView(book: $libraryViewModel.books[index])
             } else {
                 placeholderView
             }

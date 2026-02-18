@@ -27,6 +27,7 @@ class PreferencesManager {
         static let lastViewedBookId = "lastViewedBookId"
         static let librarySortOrder = "librarySortOrder"
         static let normalizationPreset = "normalizationPreset"
+        static let providerEnabledPrefix = "provider.enabled."
     }
     
     // MARK: - Provider Settings
@@ -86,7 +87,17 @@ class PreferencesManager {
         get { defaults.string(forKey: Keys.normalizationPreset) ?? "narrationFriendly" }
         set { defaults.set(newValue, forKey: Keys.normalizationPreset) }
     }
-    
+
+    // MARK: - Provider State
+
+    func setProviderEnabled(_ enabled: Bool, for providerId: String) {
+        defaults.set(enabled, forKey: Keys.providerEnabledPrefix + providerId)
+    }
+
+    func isProviderEnabled(_ providerId: String) -> Bool {
+        defaults.bool(forKey: Keys.providerEnabledPrefix + providerId)
+    }
+
     // MARK: - Reset
     
     func resetToDefaults() {

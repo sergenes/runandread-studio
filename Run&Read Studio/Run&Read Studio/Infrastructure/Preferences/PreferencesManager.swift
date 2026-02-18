@@ -1,0 +1,108 @@
+//
+//  PreferencesManager.swift
+//  Run&Read Studio
+//
+//  Created by Claude on 2/18/26.
+//
+
+import Foundation
+import OSLog
+
+/// Manages user preferences and UI state using UserDefaults
+class PreferencesManager {
+    static let shared = PreferencesManager()
+    
+    private let defaults = UserDefaults.standard
+    private let logger = Logger.app
+    
+    private init() {}
+    
+    // MARK: - Keys
+    
+    private enum Keys {
+        static let defaultProviderId = "defaultProviderId"
+        static let defaultVoiceId = "defaultVoiceId"
+        static let defaultVoiceRate = "defaultVoiceRate"
+        static let concurrencyLimit = "concurrencyLimit"
+        static let lastViewedBookId = "lastViewedBookId"
+        static let librarySortOrder = "librarySortOrder"
+        static let normalizationPreset = "normalizationPreset"
+    }
+    
+    // MARK: - Provider Settings
+    
+    var defaultProviderId: String? {
+        get { defaults.string(forKey: Keys.defaultProviderId) }
+        set { defaults.set(newValue, forKey: Keys.defaultProviderId) }
+    }
+    
+    var defaultVoiceId: String? {
+        get { defaults.string(forKey: Keys.defaultVoiceId) }
+        set { defaults.set(newValue, forKey: Keys.defaultVoiceId) }
+    }
+    
+    var defaultVoiceRate: Double {
+        get { 
+            let value = defaults.double(forKey: Keys.defaultVoiceRate)
+            return value > 0 ? value : 1.0
+        }
+        set { defaults.set(newValue, forKey: Keys.defaultVoiceRate) }
+    }
+    
+    // MARK: - Processing Settings
+    
+    var concurrencyLimit: Int {
+        get {
+            let value = defaults.integer(forKey: Keys.concurrencyLimit)
+            return value > 0 ? value : 3 // Default to 3 concurrent requests
+        }
+        set { defaults.set(newValue, forKey: Keys.concurrencyLimit) }
+    }
+    
+    // MARK: - UI State
+    
+    var lastViewedBookId: UUID? {
+        get {
+            guard let string = defaults.string(forKey: Keys.lastViewedBookId) else { return nil }
+            return UUID(uuidString: string)
+        }
+        set {
+            defaults.set(newValue?.uuidString, forKey: Keys.lastViewedBookId)
+        }
+    }
+    
+    var librarySortOrder: LibrarySortOrder {
+        get {
+            guard let rawValue = defaults.string(forKey: Keys.librarySortOrder),
+                  let order = LibrarySortOrder(rawValue: rawValue) else {
+                return .dateImportedDescending
+            }
+            return order
+        }
+        set { defaults.set(newValue.rawValue, forKey: Keys.librarySortOrder) }
+    }
+    
+    var normalizationPreset: String {
+        get { defaults.string(forKey: Keys.normalizationPreset) ?? "narrationFriendly" }
+        set { defaults.set(newValue, forKey: Keys.normalizationPreset) }
+    }
+    
+    // MARK: - Reset
+    
+    func resetToDefaults() {
+        let domain = Bundle.main.bundleIdentifier!
+        defaults.removePersistentDomain(forName: domain)
+        logger.info("Reset preferences to defaults")
+    }
+}
+
+// MARK: - Supporting Types
+
+enum LibrarySortOrder: String {
+    case titleAscending
+    case titleDescending
+    case authorAscending
+    case authorDescending
+    case dateImportedAscending
+    case dateImportedDescending
+}

@@ -45,6 +45,20 @@ struct LibraryView: View {
                 importViewModel.reset()
             }
         }
+        .alert("Import Error", isPresented: .constant(importViewModel.errorMessage != nil)) {
+            Button("OK") {
+                importViewModel.errorMessage = nil
+            }
+        } message: {
+            Text(importViewModel.errorMessage ?? "")
+        }
+        .alert("Library Error", isPresented: .constant(viewModel.errorMessage != nil)) {
+            Button("OK") {
+                viewModel.errorMessage = nil
+            }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
         .onAppear {
             viewModel.loadLibrary()
         }

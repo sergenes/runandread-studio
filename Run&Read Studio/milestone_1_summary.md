@@ -261,16 +261,47 @@ Result: **BUILD SUCCEEDED**
 7. ✅ Select a book to view details
 8. ✅ See chapter list with character counts
 9. ✅ Multi-step import flow with metadata editing
-10. ✅ Starting point selection for PDF imports (EPUB ready, but parser not fully implemented)
+10. ✅ Starting point selection for PDF and EPUB imports
 11. ✅ Persistence to file system
 12. ✅ Library rescanning on launch
 
-## Known Limitations / Next Steps
+## Import Bug Fixes (Post-Milestone)
 
-### EPUB Support
-- EPUB parser has placeholder implementation
-- **Action needed**: Integrate open-source EPUB library (e.g., ZIPFoundation + custom parser)
-- Architecture is ready - just needs ZIP extraction and HTML-to-text conversion
+### Issue: Files Not Importing
+After initial implementation, PDF and EPUB files weren't importing - dialog closed but nothing happened.
+
+### Root Cause
+**macOS Sandbox Security**: App didn't request permission to access user-selected files.
+
+### Fixes Applied
+
+1. **Security-Scoped Resource Access** - Added to all parsers:
+   ```swift
+   let hasAccess = url.startAccessingSecurityScopedResource()
+   defer {
+       if hasAccess {
+           url.stopAccessingSecurityScopedResource()
+       }
+   }
+   ```
+
+2. **Error Alert Dialogs** - Added to LibraryView so users see clear error messages when import fails
+
+3. **EPUB Parser Implementation** - Fully implemented EPUB parser using native APIs:
+   - Unzips EPUB using system `unzip` command
+   - Parses container.xml and content.opf using XMLDocument
+   - Extracts metadata (title, author) from Dublin Core elements
+   - Follows spine for reading order
+   - Strips HTML tags to get plain text
+   - Extracts chapter titles from h1/h2/title tags
+   - Handles HTML entity decoding
+
+### Current Status
+- ✅ **TXT import** - Fully working
+- ✅ **PDF import** - Fully working with security-scoped access
+- ✅ **EPUB import** - Fully working with native XML parsing
+
+## Known Limitations / Next Steps
 
 ### Status Indicators
 - Status circles display in UI but are currently static (gray = text only)

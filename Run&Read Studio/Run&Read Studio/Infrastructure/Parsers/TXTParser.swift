@@ -22,7 +22,16 @@ class TXTParser: DocumentParser {
             throw ParsingError.unsupportedFormat
         }
 
+        // Start accessing security-scoped resource (required for sandboxed apps)
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if hasAccess {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
         guard let content = try? String(contentsOf: url, encoding: .utf8) else {
+            logger.error("Failed to read file at: \(url.path)")
             throw ParsingError.invalidFile
         }
 

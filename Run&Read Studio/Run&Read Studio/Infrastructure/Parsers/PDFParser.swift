@@ -23,7 +23,16 @@ class PDFParser: DocumentParser {
             throw ParsingError.unsupportedFormat
         }
 
+        // Start accessing security-scoped resource (required for sandboxed apps)
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if hasAccess {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
         guard let pdfDocument = PDFDocument(url: url) else {
+            logger.error("Failed to create PDFDocument from URL: \(url.path)")
             throw ParsingError.invalidFile
         }
 

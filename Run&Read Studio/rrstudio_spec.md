@@ -1,0 +1,484 @@
+# Run&Read Studio (macOS) — High-Level Product + Architecture Plan
+
+Goal: a macOS SwiftUI app (MVVM + Combine) that lets users import `EPUB`, `PDF`, or `TXT` and create audiobooks via multiple TTS providers (OpenAI, ElevenLabs, etc.), with sampling, cost/time estimation, resumable generation, playback, and export (`mp3` + `randr`).
+
+Non-goals (v1): editing text like a full ebook editor, full DAW features, cloud sync/multi-device, social sharing.
+
+---
+
+## 1) Guiding Principles
+
+### Domain-Driven Design (DDD)
+- Use a clear ubiquitous language: *Book, Chapter, Segment, Voice, Provider, Job, Export*.
+- Keep domain logic provider-agnostic; providers are adapters.
+- Treat audiobook generation as a long-running, resumable *workflow* with explicit state.
+
+### Functional/“Functional Core, Imperative Shell”
+- Pure transformations where possible:
+  - parsing → canonical text model
+  - text normalization → segments
+  - estimation → deterministic math
+- Side effects at the edges:
+  - file I/O, network calls, audio encoding, persistence
+- Domain services return immutable “results” + next actions; app layer orchestrates.
+
+---
+
+## 2) Product Scope (v1)
+
+### Key user stories
+1) Import a book (EPUB/PDF/TXT) → see it in Library with metadata.
+2) Allow the user to choose the starting point within the book
+   (Ebooks and PDFs often begin with sections that don’t need to be read aloud by text-to-speech, such as the table of contents, title page, copyright notice, dedication, etc.)
+3) Choose TTS provider + voice + settings.
+4) Generate a short sample (e.g., 30–60s) → play it.
+5) See estimate for total duration, processing time, and cost before starting.
+6) Start generation → see progress and per-chapter/segment status.
+7) Pause and resume later *from the exact position*.
+8) When done, play the audiobook in-app.
+9) Export to `mp3` and `randr` (app-native bundle).
+10) Configure provider API keys (persist securely).
+
+---
+
+## 3) System Overview (Architecture)
+
+### Layers
+- **UI (SwiftUI)**: screens, navigation, accessibility, user interaction.
+- **Presentation (MVVM + Combine)**: ViewModels, state, bindings, UI-friendly models.
+- **Application Layer**: use cases / orchestration (import, sample, estimate, generate, pause/resume, export).
+- **Domain Layer (DDD)**: entities/value objects, domain services, policies/state machines.
+- **Infrastructure**: persistence, file storage, TTS provider adapters, audio encoding, telemetry/logging.
+
+### Concurrency model
+- Use structured concurrency (`async/await`) for operations.
+- Use Combine for:
+  - UI state streams
+  - progress updates
+  - cancellation/pause signals bridging to async tasks
+
+---
+
+## 4) Bounded Contexts (DDD)
+
+### A) Library Context
+Purpose: manage imported books, metadata, and user library state.
+- Entities: `Book`, `SourceDocument`, `CoverArt`
+- Value Objects: `BookId`, `Title`, `Author`, `ImportDate`
+- Services: `LibraryIndexingService` (optional, v1 minimal)
+
+### B) Ingestion Context
+Purpose: import file → extract text → canonical structure.
+- Entities: `ParsedBook`, `Chapter`
+- Value Objects: `ChapterId`, `ChapterTitle`, `ChapterOrder`
+- Policies:
+  - text extraction strategy (EPUB vs PDF vs TXT)
+  - chapter splitting rules (EPUB toc, PDF heuristics, TXT heuristics)
+
+### C) TTS / Synthesis Context
+Purpose: turn text segments into audio segments via provider.
+- Entities: `SynthesisJob`, `SynthesisSegment`, `VoiceSelection`
+- Value Objects:
+  - `ProviderId`, `VoiceId`, `AudioFormat`, `SampleSpec`, `RateLimitPolicy`
+  - `SegmentText`, `TokenCount`, `CharCount`, `EstimatedSeconds`
+- Domain Services:
+  - `TextNormalizationService` (quotes, hyphenation, whitespace, reading rules)
+  - `SegmentationService` (max length, sentence boundaries, per-provider limits)
+  - `EstimationService` (duration + cost + time)
+  - `ResumptionPolicy` (what constitutes “done”, retry rules)
+
+### D) Playback Context
+Purpose: play generated audio as a book experience.
+- Entities: `PlaybackSession`, `Bookmark`
+- Value Objects: `PlaybackPosition` (book/chapter/segment/time)
+
+### E) Settings & Credentials Context
+Purpose: provider selection, API keys, preferences.
+- Entities: `ProviderConfiguration`
+- Value Objects: `APIKeyRef` (opaque keychain handle), `DefaultProvider`
+
+### F) Export Context
+Purpose: produce `mp3` and `randr` deliverables.
+- Entities: `ExportJob`, `ExportArtifact`
+- Value Objects: `ExportFormat`, `OutputPath`
+
+---
+
+## 5) Core Domain Model (v1)
+
+### Entities (suggested)
+- `Book`
+  - `id`, `title`, `author?`, `importedAt`, `source`, `chapters[]`
+  - `generationProfile` (selected provider/voice/settings)
+- `Chapter`
+  - `id`, `bookId`, `title`, `order`, `rawText`, `normalizedText`
+- `SynthesisJob`
+  - `id`, `bookId`, `createdAt`, `status`, `provider`, `voice`, `settings`
+  - `segments[]`, `progress`, `costEstimate`, `timeEstimate`
+- `SynthesisSegment`
+  - `id`, `jobId`, `chapterId`, `order`, `text`, `status`
+  - `audioAssetRef?`, `attemptCount`, `providerRequestId?`
+- `AudioAsset`
+  - file reference, duration, codec, checksum
+- `ExportJob`
+  - `id`, `bookId`, `format`, `status`, `artifactRef?`
+
+### Value objects (suggested)
+- `JobStatus`: `draft | ready | running | paused | completed | failed | canceled`
+- `SegmentStatus`: `pending | synthesizing | done | failed | skipped`
+- `ProviderPricingModel` (per-character, per-token, per-minute; provider-specific)
+- `Estimate`: `expectedDuration`, `expectedCost`, `expectedWallTimeRange`
+
+### State machine (Job)
+```mermaid
+stateDiagram-v2
+  [*] --> draft
+  draft --> ready: hasText + providerConfigured
+  ready --> running: start
+  running --> paused: pause
+  paused --> running: resume
+  running --> completed: allSegmentsDone
+  running --> failed: unrecoverableError
+  paused --> failed: abortWithError
+  failed --> ready: adjustSettings/retry
+  completed --> [*]
+```
+
+### Resumability strategy (must-have)
+- Persist `SynthesisJob` and every `SynthesisSegment` state.
+- Each segment produces a stable `AudioAsset` file named deterministically (jobId/segmentId).
+- Resume = scan segments, enqueue only `pending/failed` according to retry policy.
+- Keep a “last successful position” for UI and for fast restart.
+
+---
+
+## 6) Provider Abstraction (TTS)
+
+### Provider adapter contract (conceptual)
+- **Support multiple external providers** (OpenAI, ElevenLabs, Deepgram, etc.)
+- **Support multiple local providers (v2)**: native Apple APIs, MLX-Audio models
+- Capabilities:
+  - max text length, supported formats, voice list, streaming vs non-streaming
+  - pricing model inputs (chars/tokens/minutes)
+- Operations:
+  - synthesize(text, voice, settings) -> audio bytes/asset + usage metrics (chars/tokens)
+  - fetchVoices() (optional)
+- **Per-provider settings UI**:
+  - voice selection dropdown
+  - speed/rate slider
+  - format options (if applicable)
+  - provider-specific advanced settings
+
+### Credentials
+- Store API keys in macOS Keychain.
+- Persist only references/identifiers in app database.
+- Provide a Settings UX for validation (test call or "fetch voices").
+- Local providers (v2): no API key needed.
+
+---
+
+## 7) Ingestion (EPUB/PDF/TXT)
+
+### Canonical representation after import
+- `Book` with ordered `Chapters`, each with `rawText`.
+
+### Parsing rules (v1 baseline)
+- EPUB:
+  - Use open-source EPUB library (project will be open-sourced).
+  - Use Table of Contents if present; fall back to HTML spine order.
+  - Allow user to skip front matter (TOC, copyright, dedication, etc.).
+- PDF:
+  - Use open-source PDF library (project will be open-sourced).
+  - Heuristic extraction + optional "reflow" mode; warn that PDFs vary widely.
+  - Provide a "preview extracted text" step for user confirmation.
+  - Allow user to skip front matter pages.
+- TXT:
+  - Single chapter by default; optional split by headings (regex/heuristics).
+
+### Text normalization (v1 baseline — inspired by reference project)
+- Strip repeated whitespace, normalize punctuation, preserve paragraph breaks.
+- Handle out-of-dictionary words (proper nouns, special terms) via preprocessing.
+- Support quote normalization, hyphenation handling, reading rules.
+- Optional rule presets: "Narration-friendly", "Literal" (minimal changes).
+- Reference: `word_tokens_tools.py` from reference project demonstrates text normalization with unit tests.
+- Consider grapheme-to-phoneme fallback for OOD words (v1 minimal; v2 advanced).
+
+---
+
+## 8) Segmentation Strategy (for stable audio + retries)
+
+Goals: avoid provider limits, keep segments short for retries, preserve natural boundaries.
+- Segment by sentence/paragraph boundaries.
+- Hard cap by provider text limit.
+- Include small overlap? (optional v1: no overlap; v1 keep segments clean for stitching)
+- **Chunking strategy**: normalize text first (Step 1 from reference), then split into segments suitable for TTS API limits.
+
+Persist:
+- segment order, chapter association, and the exact text used for synthesis (immutability).
+
+---
+
+## 9) Estimation (Sample + Full Book)
+
+### Sample flow
+- User selects:
+  - excerpt location (start / chosen chapter / manual selection)
+  - sample duration target (e.g., 30–60 seconds) or sample text length
+  - provider + voice + settings
+- App generates sample audio and captures:
+  - provider-reported usage (chars/tokens)
+  - actual audio duration
+  - actual latency (wall time)
+
+### Full estimate
+- Use sample metrics + full text stats:
+  - total chars/tokens per segment/chapter
+  - predicted audio duration from sample speaking rate
+  - predicted cost from provider pricing and measured usage ratio
+  - predicted wall time from throughput (sample latency) + concurrency/rate limits
+- **Text reading time estimation**: use formula `totalSeconds = (characterCount × SECONDS_PER_CHARACTER) / voiceRate`
+  - Default: **80ms per character** (0.08 seconds/char)
+  - Adjust by `voiceRate` setting (speed multiplier)
+
+Display as:
+- duration estimate (hh:mm)
+- cost estimate (static pricing for v1; v2 may add dynamic fetching)
+- time-to-complete estimate (range)
+
+---
+
+## 10) Generation Pipeline (Workflow)
+
+### Orchestration (application layer)
+- Build segments (if not built) from normalized text.
+- Create job in `ready` state after validation:
+  - provider configured and API key present
+  - segments exist
+- Start job:
+  - schedule N concurrent segment tasks (N configurable; capped by provider)
+  - capture progress updates to UI
+- Pause:
+  - stop scheduling new segments
+  - cancel in-flight tasks in a safe manner
+  - persist state; leave already completed segments intact
+- Resume:
+  - continue from next pending segment
+
+### Error handling & retries
+- Segment-level failures should not kill the whole job immediately.
+- Retry with backoff; allow user to:
+  - retry failed segments
+  - skip segments (with warnings)
+  - edit settings and retry (e.g., change voice or provider)
+
+### Progress signals
+- Progress = doneSegments / totalSegments + current throughput estimate.
+- Status panel:
+  - current chapter/segment
+  - estimated remaining time
+  - last error message (actionable)
+
+---
+
+## 11) Storage & Persistence
+
+### Data persistence strategy
+- **No SwiftData or Core Data**: avoid complex database frameworks.
+- **UserDefaults** for:
+  - UI state (window size, last viewed book, sort order)
+  - User preferences (default provider, concurrency settings)
+- **Keychain** for:
+  - API keys and tokens (secure storage)
+- **File-based storage** for book data:
+  - Each book has a folder structure next to the imported file (or in App Support if sandboxed)
+  - Book metadata, progress, and settings stored as JSON/plist files
+  - Audio segments stored as individual mp3 files
+  - Manifest files for chapter/segment mapping
+
+### File storage structure
+```
+Books/
+  <book-id>/
+    metadata.json          # title, author, import date, source path
+    status.json            # progress, last position, completion %
+    tts-config.json        # provider, voice, speed, settings
+    chapters/
+      chapter-01.txt       # extracted text
+      chapter-02.txt
+    audio/
+      segment-001.mp3
+      segment-002.mp3
+      manifest.json        # segment order, timestamps, checksums
+    merged/
+      chapter-01.mp3       # final stitched audio
+      audiobook.mp3        # complete audiobook
+      timestamps.json      # chapter/segment timing data
+```
+
+### Library index
+- On launch, scan Books directory and load all `metadata.json` + `status.json` files.
+- Build in-memory library index (or cache as JSON).
+- Re-scan on demand or when changes detected (file system events).
+
+### Security-scoped file access (macOS sandbox)
+- Keep security-scoped bookmarks to re-open source files later (if needed).
+- Always copy generated audio into app-owned storage.
+
+### Benefits of file-based approach
+- Simplicity: no ORM complexity, no migrations.
+- Transparency: users can inspect/backup files directly.
+- Portability: easy to sync/share book folders.
+- Resumability: natural checkpoint structure.
+
+---
+
+## 12) UI/UX: Screens + Flows (SwiftUI)
+
+### Screens (v1) — UI Design
+
+#### Library View (clear and simple)
+- **List view** of books as **plain cards**:
+  - **Title** (prominent)
+  - **Author** (if available)
+  - **Size/pages** or character count
+  - **Approximate reading time** (using 80ms/char formula)
+  - **Approximate playback time** (if audio exists)
+  - **Conversion progress indicator** (0-100%)
+  - **Status indicator** (color/icon):
+    - Text only (not converted)
+    - Ready to convert (configured but not started)
+    - Partly converted (in progress / paused)
+    - Audio available (complete)
+  - **Playback controls** (play/stop) **only when book is selected** in list
+- **No thumbnail images** for books (optional: use status icon/color instead)
+- Import button, search/sort controls
+
+#### Book Detail View (page-based selection)
+- **Text presented as paginated view** (virtual pages)
+  - Allow user to **select starting page** for TTS synthesis or playback
+  - Visual indicator of which pages have been converted
+- **Chapter list** (collapsible sidebar or tabs)
+- **Provider/voice selection panel**
+- **Sample + estimate panel**
+- **Generate button + progress bar**
+
+#### Starting Point Selection
+- After import, allow user to choose **first page to convert/play**
+  - Skip front matter: TOC, title page, copyright, dedication
+  - Visual preview of pages with navigation
+  - Confirm starting point before TTS generation
+
+#### Provider Settings View (per provider)
+- **Provider selection** dropdown
+- **Voice selection** dropdown (fetched from provider)
+- **Speed/rate slider**
+- **Format options** (mp3, wav, etc.)
+- **Advanced settings** (provider-specific)
+- **API key input** + validation button
+- **Test synthesis** button (generates short sample)
+
+#### Other Screens
+- Import flow: choose file → parsing preview (especially for PDF) → confirm metadata (title/author) → select starting point
+- Sample player sheet: play/pause; waveform optional; "use these settings" CTA
+- Generation progress view: global progress bar + chapter/segment breakdown, pause/resume, errors + actions (retry/skip)
+- Player: play/pause, seek, chapter navigation, bookmark/continue listening
+- Export: choose format (mp3 / randr), export progress + destination picker
+- Settings: provider configs and API keys, defaults (voice, segmentation size, concurrency), storage management
+
+### Primary navigation
+- Sidebar: Library, Settings
+- Main: Library list → Book detail → subviews (sample/progress/player/export)
+
+---
+
+## 13) ViewModel Plan (MVVM + Combine)
+
+Guideline: ViewModels depend on use cases; use cases depend on domain/infrastructure via protocols.
+
+Suggested ViewModels:
+- `LibraryViewModel` (books list, import actions)
+- `ImportViewModel` (parsing preview, metadata confirmation)
+- `BookDetailViewModel` (profile selection, sample/estimate, start/pause/resume)
+- `ProviderSettingsViewModel` (keys, voices, validation)
+- `GenerationViewModel` (job progress stream, errors, actions)
+- `PlayerViewModel` (playback session, bookmarking)
+- `ExportViewModel` (artifact creation and status)
+
+Combine usage:
+- Progress publisher from job runner → ViewModels.
+- Persisted state changes → UI refresh.
+
+---
+
+## 14) `randr` Format (v1)
+
+Define an app-native bundle to support:
+- book metadata (title, author, etc.)
+- chapter list with timestamps
+- segment audio assets + manifest (order, checksums, durations)
+- synthesis profile snapshot (provider + voice + settings)
+- resume/bookmark info (optional)
+
+**Specification**: format details to be provided later by user.
+
+Recommendation:
+- Package as a folder or single file archive with a `manifest.json` + audio files.
+- Keep it forward-compatible (versioned manifest).
+
+---
+
+## 15) Telemetry, Privacy, and Debuggability
+
+v1 essentials:
+- Local logs for job runner and provider responses (sanitized; never log API keys).
+- “Export diagnostic bundle” (optional) to share with support (no keys, no user text unless opted in).
+- Clear privacy messaging: text is sent to the chosen provider; local storage locations.
+
+---
+
+## 16) Version 2 (Local Models: Apple + MLX-Audio)
+
+### Objectives
+- Add offline / local synthesis pipeline:
+  - “Apple interface” (system/local frameworks) for text/audio tasks where applicable
+  - `mlx-audio` path for local models
+- Extend provider abstraction to support:
+  - local providers with no API key
+  - hardware capability checks (RAM, GPU, model size)
+  - model download/management UI
+
+### Architecture impact
+- Add `LocalProviderAdapter` implementations.
+- Add “Model Management” context:
+  - model catalog, download, verify, storage limits
+- Estimation changes:
+  - time estimate depends on device performance profile.
+
+---
+
+## 17) Milestones (Recommended Execution Plan)
+
+See separate file: `milestones.md`
+
+---
+
+## 18) Decisions Made
+
+- **Data persistence** (decided): **No SwiftData/Core Data**. Use UserDefaults for UI state, Keychain for secrets, and file-based storage for book data.
+- **Pricing models** (decided): **static pricing for v1**; v2 may add dynamic fetching.
+- **EPUB/PDF parsing libraries** (decided): **use open-source libraries** (project will be open-sourced).
+- Audio stitching strategy:
+  - **Reference**: `merge_audio_clips.py` from reference project demonstrates concatenation with timestamped JSON manifest
+  - Approach: merge individual audio clips into single file per chapter or per book
+  - Generate timestamped manifest alongside merged audio (for seeking/bookmarks)
+  - Handle small silences between segments (optional gap insertion)
+- Time estimation model:
+  - simple throughput vs queue simulation with rate limits
+- **`randr` spec details**: specification to be provided later by user.
+
+---
+
+## 19) Reference Alignment
+
+This plan mirrors the workflow of the Python-based reference project (import → sample/estimate → generate with resume → play/export) while re-framing it for a macOS SwiftUI app targeting users who do not code.
+

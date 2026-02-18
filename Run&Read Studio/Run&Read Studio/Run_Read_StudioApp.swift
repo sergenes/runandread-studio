@@ -11,7 +11,8 @@ import SwiftUI
 struct Run_Read_StudioApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MainView()
         }
+        .defaultSize(width: 1200, height: 800)
     }
 }

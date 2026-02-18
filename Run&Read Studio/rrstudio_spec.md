@@ -482,3 +482,150 @@ See separate file: `milestones.md`
 
 This plan mirrors the workflow of the Python-based reference project (import → sample/estimate → generate with resume → play/export) while re-framing it for a macOS SwiftUI app targeting users who do not code.
 
+---
+
+## 20) Build Instructions
+
+To build the project from the command line:
+
+```bash
+xcodebuild build \
+  -scheme "Run&Read Studio" \
+  -configuration Debug \
+  -destination "generic/platform=macOS"
+```
+
+Full command line invocation:
+```bash
+/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build \
+  -scheme "Run&Read Studio" \
+  -configuration Debug \
+  -destination generic/platform=macOS
+```
+
+---
+
+## 21) SwiftUI Preview Guidelines
+
+**IMPORTANT**: All SwiftUI views and components MUST include preview providers for rapid development and design iteration.
+
+### Requirements
+
+1. **Every UI component and view** must have at least one `#Preview` macro
+2. **Multiple preview variants** should be provided to showcase different states:
+   - Default state
+   - Dark mode variant
+   - Different data states (empty, populated, loading, error)
+   - Component variants (different styles, sizes, configurations)
+
+### Preview Structure
+
+Use the modern `#Preview` macro (available in macOS 14+):
+
+```swift
+#Preview("Descriptive Name") {
+    YourView()
+        .frame(width: 400, height: 300) // Set appropriate size
+}
+
+#Preview("Dark Mode") {
+    YourView()
+        .frame(width: 400, height: 300)
+        .preferredColorScheme(.dark)
+}
+```
+
+### Mock Data for Previews
+
+- Create a centralized `MockData.swift` file in `UI/Preview Content/`
+- Define sample entities, view models, and test data
+- Make mock data realistic and representative of actual use cases
+- Include edge cases (long text, empty values, extreme values)
+
+Example:
+```swift
+enum MockData {
+    static let sampleBook = Book(
+        id: BookId(),
+        title: "Sample Book Title",
+        author: "Sample Author",
+        // ... other fields
+    )
+
+    static let sampleBooks = [sampleBook1, sampleBook2, sampleBook3]
+}
+```
+
+### ViewModels in Previews
+
+When previewing views that require ViewModels:
+- Initialize ViewModels with mock dependencies
+- Pre-populate with test data for meaningful previews
+- Use closure-based initialization for setup:
+
+```swift
+#Preview("Library with Books") {
+    LibraryView(
+        viewModel: {
+            let vm = LibraryViewModel(...)
+            vm.books = MockData.sampleBooks
+            return vm
+        }()
+    )
+}
+```
+
+### Best Practices
+
+1. **Descriptive names**: Use clear, descriptive names for each preview variant
+2. **Appropriate sizing**: Set explicit frame sizes for components to avoid layout issues
+3. **Light & Dark modes**: Always provide both light and dark mode previews
+4. **State variations**: Show loading, empty, error, and success states where applicable
+5. **Component variants**: For components with multiple styles (buttons, cards), show all variants
+6. **MARK comments**: Use `// MARK: - Previews` to separate preview code from implementation
+
+### Example: Complete Preview Section
+
+```swift
+// MARK: - Previews
+
+#Preview("Default State") {
+    BookCard(
+        book: MockData.sampleBook,
+        isSelected: false,
+        onSelect: {}
+    )
+    .padding()
+    .frame(width: 400)
+}
+
+#Preview("Selected State") {
+    BookCard(
+        book: MockData.sampleBook,
+        isSelected: true,
+        onSelect: {}
+    )
+    .padding()
+    .frame(width: 400)
+}
+
+#Preview("Dark Mode") {
+    BookCard(
+        book: MockData.sampleBook,
+        isSelected: false,
+        onSelect: {}
+    )
+    .padding()
+    .frame(width: 400)
+    .preferredColorScheme(.dark)
+}
+```
+
+### Benefits
+
+- **Rapid iteration**: See changes instantly without running the app
+- **Design validation**: Verify UI matches specifications
+- **State exploration**: Easily test all component states
+- **Documentation**: Previews serve as living documentation
+- **Regression prevention**: Visual bugs are caught early
+

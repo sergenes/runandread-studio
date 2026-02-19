@@ -107,7 +107,7 @@ class GenerationPipeline: ObservableObject {
             let textSegments = segmentationService.segment(normalizedText, maxLength: maxLength)
 
             // Create segment entities
-            for (index, text) in textSegments.enumerated() {
+            for text in textSegments {
                 let segment = SynthesisSegment(
                     jobId: jobId,
                     chapterId: chapter.id,
@@ -283,7 +283,8 @@ class GenerationPipeline: ObservableObject {
     }
 
     private func processSegment(_ segment: SynthesisSegment, in job: inout SynthesisJob) async {
-        logger.debug("Processing segment \(segment.order + 1)/\(job.segments.count)")
+        let totalSegments = job.segments.count
+        logger.debug("Processing segment \(segment.order + 1)/\(totalSegments)")
 
         // Find segment in job
         guard let index = job.segments.firstIndex(where: { $0.id == segment.id }) else {

@@ -269,6 +269,12 @@ class GenerationPipeline: ObservableObject {
         }
         activeTasks.removeAll()
 
+        // Don't update status if we paused or cancelled - status already set
+        if isPaused || isCancelled {
+            logger.info("Job processing stopped due to pause/cancel")
+            return
+        }
+
         // Check if job is complete
         if resumptionPolicy.isJobComplete(job: job) {
             job.status = .completed

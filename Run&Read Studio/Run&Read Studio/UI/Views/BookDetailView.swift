@@ -186,25 +186,18 @@ struct BookDetailView: View {
                 Text("\(profile.providerId) • \(profile.voiceId)")
                     .font(.subheadline)
                     .foregroundColor(.appPrimary)
-
-                Spacer()
-
-                Button("Change") {
-                    showingSampleGeneration = true
-                }
-                .buttonStyle(.borderless)
             } else {
-                Text("Setup voice")
+                Text("No voice selected")
                     .font(.subheadline)
                     .foregroundColor(.appPrimary.opacity(0.6))
-
-                Spacer()
-
-                Button("Configure") {
-                    showingSampleGeneration = true
-                }
-                .buttonStyle(.borderless)
             }
+
+            Spacer()
+
+            Button("Configure Provider") {
+                showingProviderSettings = true
+            }
+            .buttonStyle(.borderless)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
@@ -265,19 +258,14 @@ struct BookDetailView: View {
 
     private var unconfiguredView: some View {
         VStack(spacing: 12) {
-            Text("Configure TTS settings to generate audio")
+            Text("Generate a sample to select voice for this book")
                 .font(.subheadline)
                 .foregroundColor(.appPrimary.opacity(0.7))
 
-            HStack(spacing: 12) {
-                ActionButton(title: "Configure Provider", style: .secondary) {
-                    showingProviderSettings = true
-                }
-
-                ActionButton(title: "Generate Sample", style: .primary) {
-                    showingSampleGeneration = true
-                }
+            ActionButton(title: "Generate Sample", style: .primary) {
+                showingSampleGeneration = true
             }
+            .frame(maxWidth: .infinity)
         }
         .padding()
         .background(Color.appSurface.opacity(0.5))

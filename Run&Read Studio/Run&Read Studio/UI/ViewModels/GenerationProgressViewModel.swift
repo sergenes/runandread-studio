@@ -88,11 +88,11 @@ class GenerationProgressViewModel: ObservableObject {
 
     // MARK: - Initialization
 
-    init(pipeline: GenerationPipeline = GenerationPipeline()) {
-        self.pipeline = pipeline
+    init(pipeline: GenerationPipeline? = nil) {
+        self.pipeline = pipeline ?? GenerationPipeline.makeDefault()
 
         // Observe pipeline changes
-        pipeline.$currentJob
+        self.pipeline.$currentJob
             .receive(on: DispatchQueue.main)
             .sink { [weak self] job in
                 self?.job = job
@@ -100,7 +100,7 @@ class GenerationProgressViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        pipeline.$currentSegmentIndex
+        self.pipeline.$currentSegmentIndex
             .receive(on: DispatchQueue.main)
             .sink { [weak self] index in
                 guard let self = self, let job = self.job else { return }
@@ -110,14 +110,14 @@ class GenerationProgressViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        pipeline.$throughputCharsPerSecond
+        self.pipeline.$throughputCharsPerSecond
             .receive(on: DispatchQueue.main)
             .sink { [weak self] throughput in
                 self?.throughput = throughput
             }
             .store(in: &cancellables)
 
-        pipeline.$estimatedRemainingSeconds
+        self.pipeline.$estimatedRemainingSeconds
             .receive(on: DispatchQueue.main)
             .sink { [weak self] time in
                 self?.estimatedRemainingTime = time

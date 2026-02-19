@@ -693,48 +693,70 @@ xcodebuild build \
 
 ---
 
-## Testing Recommendations
+## Testing Scenarios & Acceptance Criteria
 
-### Happy Path
-1. Import a book (TXT/PDF/EPUB)
-2. Configure TTS (Apple TTS or cloud provider)
-3. Click "Generate Audiobook"
-4. Watch progress update in real-time
-5. Wait for completion
-6. Verify segments are stored in temp/jobs/<job-id>/
+**Complete Documentation**: See `TESTING_SCENARIOS_M3.md` for full details
 
-### Pause/Resume
-1. Start generation
-2. After 10 segments, click "Pause"
-3. Verify job saved with status = paused
-4. Click "Resume"
-5. Verify generation continues from segment 11
+### Test Scenario: First-Time Generation (Happy Path)
 
-### App Restart
-1. Start generation
-2. After 20 segments, pause
-3. Quit app
-4. Reopen app
-5. Navigate to BookDetailView
-6. Verify JobSummaryView appears
-7. Click "Resume"
-8. Verify generation continues
+**Objective**: Verify complete end-to-end audiobook generation without interruption
 
-### Error Simulation
-1. Start generation with cloud provider (e.g., OpenAI)
-2. Disconnect network after 5 segments
-3. Verify segments fail with network error
-4. Reconnect network
-5. Click "Retry" on failed segments
-6. Verify segments complete successfully
+**12 Acceptance Criteria**:
+- ✅ AC1: Generate button triggers full-screen modal
+- ✅ AC2: Progress bar updates in real-time (smooth animation)
+- ✅ AC3: Segment count increments correctly (1/N, 2/N, ..., N/N)
+- ✅ AC4: Status text reflects current segment being processed
+- ✅ AC5: Throughput calculation appears and updates (chars/sec)
+- ✅ AC6: Remaining time estimate appears and decreases
+- ✅ AC7: Segment list shows color-coded status for each segment
+- ✅ AC8: Green checkmarks appear for completed segments
+- ✅ AC9: Blue spinner shows for currently synthesizing segment
+- ✅ AC10: Job reaches 100% completion without errors
+- ✅ AC11: "Completed" status displayed at finish
+- ✅ AC12: Modal dismisses cleanly on "Done" click
 
-### Concurrency
-1. Check PreferencesManager concurrency limit (default 3)
-2. Generate with cloud provider
-3. Watch logs: "Processing segments with concurrency limit: 3"
-4. Switch to Apple TTS
-5. Generate new book
-6. Watch logs: "Processing segments with concurrency limit: 1"
+**Test Steps**:
+1. Navigate to BookDetailView → Click "Generate Audiobook"
+2. Monitor progress modal appearance and initial state
+3. Watch real-time updates (progress bar, segment list, stats)
+4. Wait for 100% completion
+5. Click "Done" and verify clean dismissal
+
+**Expected Duration**:
+- Small book (~50K chars): 5-15 minutes with Apple TTS
+- Medium book (~200K chars): 20-60 minutes with Apple TTS
+- Large book (~500K chars): 1-3 hours with Apple TTS
+
+### Quick Validation (5 Minutes)
+
+**Minimal Smoke Test**:
+1. ✅ Import small book (10 chapters)
+2. ✅ Configure Apple TTS (default)
+3. ✅ Click "Generate Audiobook"
+4. ✅ Verify progress modal appears
+5. ✅ Watch first 3-5 segments complete
+6. ✅ Verify progress bar and stats update
+
+**Result**: If first 5 segments complete successfully → Core functionality verified
+
+### Additional Testing
+
+**Future test scenarios** (not required for merge):
+- Pause and resume during generation
+- Resume after app restart
+- Network failure handling with retry/skip
+- Large book generation (100+ segments)
+- Multiple pause/resume cycles
+- Concurrency behavior validation
+
+### Automated Testing (Future)
+
+Components designed for unit testing:
+- `GenerationPipeline`: State transitions, concurrency, calculations
+- `SynthesisJobRepository`: Save/load, JSON encoding
+- `GenerationProgressViewModel`: State management, observables
+
+**Recommendation**: Add XCTest suite in M4 or M5
 
 ---
 

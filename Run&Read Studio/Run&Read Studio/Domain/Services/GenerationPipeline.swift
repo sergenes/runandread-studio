@@ -40,12 +40,12 @@ class GenerationPipeline: ObservableObject {
     // MARK: - Initialization
 
     init(
-        providerManager: ProviderManager = .shared,
-        segmentationService: SegmentationService = DefaultSegmentationService(),
-        normalizationService: TextNormalizationService = DefaultTextNormalizationService(),
-        resumptionPolicy: ResumptionPolicy = DefaultResumptionPolicy(),
-        jobRepository: SynthesisJobRepository = SynthesisJobRepository.shared,
-        fileSystemManager: FileSystemManager = .shared
+        providerManager: ProviderManager,
+        segmentationService: SegmentationService,
+        normalizationService: TextNormalizationService,
+        resumptionPolicy: ResumptionPolicy,
+        jobRepository: SynthesisJobRepository,
+        fileSystemManager: FileSystemManager
     ) {
         self.providerManager = providerManager
         self.segmentationService = segmentationService
@@ -53,6 +53,19 @@ class GenerationPipeline: ObservableObject {
         self.resumptionPolicy = resumptionPolicy
         self.jobRepository = jobRepository
         self.fileSystemManager = fileSystemManager
+    }
+
+    /// Convenience initializer with shared dependencies (must be called from MainActor context)
+    @MainActor
+    static func makeDefault() -> GenerationPipeline {
+        return GenerationPipeline(
+            providerManager: .shared,
+            segmentationService: DefaultSegmentationService(),
+            normalizationService: DefaultTextNormalizationService(),
+            resumptionPolicy: DefaultResumptionPolicy(),
+            jobRepository: .shared,
+            fileSystemManager: .shared
+        )
     }
 
     // MARK: - Job Creation

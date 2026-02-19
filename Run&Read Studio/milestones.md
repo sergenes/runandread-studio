@@ -269,7 +269,7 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 
 ### Tasks
 - [ ] Implement **Audio Stitching** (inspired by reference project):
-  - **Reference**: `merge_audio_clips.py` demonstrates concatenation with timestamped JSON
+  - **Reference**: `/Users/sergenes/projects/runandread-audiobook/mp32randr/merge_audio_clips.py` demonstrates concatenation with timestamped JSON
   - Merge individual audio clips into single file (per chapter or per book)
   - Generate timestamped JSON manifest alongside merged audio
   - Handle small silences between segments (optional gap insertion)
@@ -289,6 +289,7 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
   - `ExportJob`, `ExportArtifact` entities
   - Export to mp3 (concatenated audio)
   - Export to **randr format** (specification TBD by user):
+    ('/Users/sergenes/projects/runandread-audiobook/mp32randr/make_randr.py')
     - Book metadata
     - Chapter list with timestamps
     - Audio assets + manifest (order, checksums, durations)

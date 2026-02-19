@@ -315,25 +315,22 @@ struct GenerationProgressView: View {
 
 #Preview("In Progress") {
     GenerationProgressView(
-        book: {
-            var book = Book(
-                id: BookId(),
-                title: "Sample Book Title",
-                author: "Sample Author",
-                importedAt: Date(),
-                source: .txt
-            )
-            book.chapters = [
+        book: Book(
+            id: BookId(),
+            title: "Sample Book Title",
+            author: "Sample Author",
+            importedAt: Date(),
+            sourceFilePath: "/path/to/book.txt",
+            chapters: [
                 Chapter(
                     id: ChapterId(),
-                    bookId: book.id,
+                    bookId: BookId(),
                     title: "Chapter 1",
                     order: 0,
                     rawText: String(repeating: "Sample text. ", count: 1000)
                 )
             ]
-            return book
-        }(),
+        ),
         providerId: "apple-tts",
         voiceId: "com.apple.voice.compact.en-US.Samantha",
         settings: ["rate": "1.0", "pitch": "0.0", "volume": "0.8"]
@@ -342,25 +339,22 @@ struct GenerationProgressView: View {
 
 #Preview("Dark Mode") {
     GenerationProgressView(
-        book: {
-            var book = Book(
-                id: BookId(),
-                title: "Sample Book Title",
-                author: "Sample Author",
-                importedAt: Date(),
-                source: .txt
-            )
-            book.chapters = [
+        book: Book(
+            id: BookId(),
+            title: "Sample Book Title",
+            author: "Sample Author",
+            importedAt: Date(),
+            sourceFilePath: "/path/to/book.txt",
+            chapters: [
                 Chapter(
                     id: ChapterId(),
-                    bookId: book.id,
+                    bookId: BookId(),
                     title: "Chapter 1",
                     order: 0,
                     rawText: String(repeating: "Sample text. ", count: 1000)
                 )
             ]
-            return book
-        }(),
+        ),
         providerId: "apple-tts",
         voiceId: "com.apple.voice.compact.en-US.Samantha",
         settings: ["rate": "1.0", "pitch": "0.0", "volume": "0.8"]

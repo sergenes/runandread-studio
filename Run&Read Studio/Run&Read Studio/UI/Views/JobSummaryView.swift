@@ -241,7 +241,8 @@ struct JobSummaryView: View {
             title: "Sample Book",
             author: "Author Name",
             importedAt: Date(),
-            source: .txt
+            sourceFilePath: "/path/to/book.txt",
+            chapters: []
         ),
         job: {
             var job = SynthesisJob(
@@ -288,7 +289,8 @@ struct JobSummaryView: View {
             title: "Sample Book with Long Title for Testing",
             author: "Author Name",
             importedAt: Date(),
-            source: .pdf
+            sourceFilePath: "/path/to/book.pdf",
+            chapters: []
         ),
         job: {
             var job = SynthesisJob(
@@ -335,7 +337,8 @@ struct JobSummaryView: View {
             title: "Sample Book",
             author: "Author Name",
             importedAt: Date(),
-            source: .epub
+            sourceFilePath: "/path/to/book.epub",
+            chapters: []
         ),
         job: {
             var job = SynthesisJob(

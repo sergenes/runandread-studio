@@ -191,17 +191,20 @@ class GenerationProgressViewModel: ObservableObject {
     func pauseJob() async {
         logger.info("Pausing job")
 
+        // Update UI state first to prevent flickering
+        self.isGenerating = false
+        self.isPaused = true
+
         do {
             try await pipeline.pauseJob()
-
-            self.isGenerating = false
-            self.isPaused = true
-
             logger.info("Job paused successfully")
 
         } catch {
             logger.error("Pause failed: \(error.localizedDescription)")
             self.errorMessage = error.localizedDescription
+            // Revert state on error
+            self.isGenerating = false
+            self.isPaused = true
         }
     }
 

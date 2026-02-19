@@ -94,6 +94,14 @@ struct BookDetailView: View {
     private var sampleGenerationSheet: some View {
         SampleGenerationView(book: book) { profile in
             book.generationProfile = profile
+            // Persist profile to disk immediately
+            Task {
+                do {
+                    try BookRepository().save(book)
+                } catch {
+                    print("Failed to save generation profile: \(error)")
+                }
+            }
         }
     }
 
@@ -265,7 +273,7 @@ struct BookDetailView: View {
             ActionButton(title: "Generate Sample", style: .primary) {
                 showingSampleGeneration = true
             }
-            .frame(maxWidth: .infinity)
+            .frame(width: 180)
         }
         .padding()
         .background(Color.appSurface.opacity(0.5))

@@ -248,6 +248,16 @@ struct GenerationProgressView: View {
                 .frame(width: 100)
 
             } else if viewModel.isPaused {
+                // Close button (save and dismiss)
+                ActionButton(
+                    title: "Close",
+                    style: .secondary,
+                    action: {
+                        dismiss()
+                    }
+                )
+                .frame(width: 100)
+
                 // Resume button
                 ActionButton(
                     title: "Resume",

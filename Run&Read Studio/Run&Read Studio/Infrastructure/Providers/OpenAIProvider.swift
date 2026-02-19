@@ -83,6 +83,14 @@ class OpenAIProvider: TTSProviderAdapter {
                 language: "en",
                 gender: .female,
                 previewURL: nil
+            ),
+            Voice(
+                id: "coral",
+                name: "Coral",
+                description: "Cheerful and positive voice",
+                language: "en",
+                gender: .female,
+                previewURL: nil
             )
         ]
     }
@@ -97,22 +105,27 @@ class OpenAIProvider: TTSProviderAdapter {
         }
 
         // Build request
-        let model = settings["model"] ?? "tts-1"
+        let model = settings["model"] ?? "gpt-4o-mini-tts"
         let speed = Double(settings["speed"] ?? "1.0") ?? 1.0
         let responseFormat = settings["response_format"] ?? "mp3"
+        let instructions = settings["instructions"]
 
         var request = URLRequest(url: URL(string: "\(apiBaseURL)/audio/speech")!)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let requestBody: [String: Any] = [
+        var requestBody: [String: Any] = [
             "model": model,
             "input": text,
             "voice": voice.id,
             "speed": speed,
             "response_format": responseFormat
         ]
+
+        if let instructions = instructions {
+            requestBody["instructions"] = instructions
+        }
 
         request.httpBody = try JSONSerialization.data(withJSONObject: requestBody)
 
@@ -157,9 +170,19 @@ class OpenAIProvider: TTSProviderAdapter {
             return false
         }
 
-        // Make a test request to list models endpoint
-        var request = URLRequest(url: URL(string: "\(apiBaseURL)/models")!)
+        // Make a test request to audio/speech endpoint with minimal payload
+        var request = URLRequest(url: URL(string: "\(apiBaseURL)/audio/speech")!)
+        request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        // Minimal test payload
+        let testBody: [String: Any] = [
+            "model": "gpt-4o-mini-tts",
+            "input": "test",
+            "voice": "alloy"
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: testBody)
 
         let (_, response) = try await URLSession.shared.data(for: request)
 

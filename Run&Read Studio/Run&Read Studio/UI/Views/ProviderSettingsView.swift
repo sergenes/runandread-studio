@@ -274,14 +274,28 @@ struct ProviderSettingsView: View {
 
     private var apiKeySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("API Key")
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundColor(.primary)
+            HStack {
+                Text("API Key")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundColor(.primary)
+
+                if viewModel.hasStoredKey {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(.green)
+                        .help("API key is stored")
+                }
+            }
 
             HStack {
-                SecureField("Enter API key", text: $viewModel.apiKey)
-                    .textFieldStyle(.roundedBorder)
+                if viewModel.isAPIKeyReadOnly {
+                    TextField("", text: $viewModel.apiKey)
+                        .textFieldStyle(.roundedBorder)
+                        .disabled(true)
+                } else {
+                    SecureField("Enter API key", text: $viewModel.apiKey)
+                        .textFieldStyle(.roundedBorder)
+                }
 
                 ActionButton(
                     title: viewModel.isValidating ? "Validating..." : "Test",
@@ -291,15 +305,16 @@ struct ProviderSettingsView: View {
                         await viewModel.validateAPIKey()
                     }
                 }
-                .disabled(viewModel.apiKey.isEmpty || viewModel.isValidating)
+                .disabled(viewModel.apiKey.isEmpty || viewModel.isValidating || viewModel.isAPIKeyReadOnly)
                 .frame(width: 100)
 
                 ActionButton(
                     title: "Delete",
                     style: .destructive
                 ) {
-                    viewModel.deleteAPIKey()
+                    viewModel.confirmDeleteAPIKey()
                 }
+                .disabled(!viewModel.hasStoredKey)
                 .frame(width: 80)
             }
 
@@ -316,6 +331,14 @@ struct ProviderSettingsView: View {
             Text("Your API key is stored securely in the macOS Keychain.")
                 .font(.caption)
                 .foregroundColor(.secondary)
+        }
+        .alert("Delete API Key", isPresented: $viewModel.showDeleteConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
+                viewModel.deleteAPIKey()
+            }
+        } message: {
+            Text("Are you sure you want to delete this API key? This action cannot be undone.")
         }
     }
 

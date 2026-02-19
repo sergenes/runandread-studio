@@ -217,7 +217,9 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 **Goal**: Enable full audiobook generation with pause/resume capability.
 
 ### Tasks
-- [ ] Implement **Segmentation Service**:
+
+#### Core Generation (Completed ✅)
+- [x] Implement **Segmentation Service**:
   - Text normalization (from M2)
   - **Chunking strategy** (inspired by reference project):
     - Normalize text first
@@ -225,41 +227,92 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
     - Hard cap by provider text limit
     - Clean segments for audio stitching (no overlap in v1)
   - Persist segment metadata (order, chapter association, exact text)
-- [ ] Implement Synthesis Context:
+- [x] Implement Synthesis Context:
   - `SynthesisJob`, `SynthesisSegment`, `VoiceSelection` entities
   - Job state machine (draft → ready → running → paused/completed/failed)
   - Segment status tracking (pending → synthesizing → done/failed/skipped)
-- [ ] Implement Generation Pipeline (Application Layer):
+- [x] Implement Generation Pipeline (Application Layer):
   - Build segments from normalized text
   - Create job in `ready` state
   - Start job: schedule N concurrent segment tasks
   - Pause: stop scheduling, cancel in-flight tasks safely, persist state
   - Resume: continue from next pending segment
-- [ ] Implement **resumability**:
+- [x] Implement **resumability**:
   - Persist job and segment states to database
   - Store audio assets with deterministic naming (jobId/segmentId)
   - Resume = scan segments, enqueue only pending/failed
   - Retry policy for failed segments (backoff, max attempts)
-- [ ] Build Generation Progress UI:
+- [x] Build Generation Progress UI:
   - Global progress bar
   - Chapter/segment breakdown view
   - Pause/Resume buttons
   - Current throughput estimate
   - Estimated remaining time
-- [ ] Implement error handling:
+- [x] Implement error handling:
   - Segment-level failures don't kill job
   - Display actionable error messages
   - Allow user to: retry failed segments, skip segments, edit settings
-- [ ] Audio asset management:
+- [x] Audio asset management:
   - Store individual segment audio files
   - Track checksums and durations
   - Prepare for stitching in M4
 
+#### UI Improvements (Completed ✅)
+- [x] Add TTS configuration toolbar at top of BookDetailView
+- [x] Move "Configure Provider" to toolbar (global settings)
+- [x] Rename section to "Book's Voice Config" (book-specific)
+- [x] Make chapter cards clickable with expand/collapse
+- [x] Display full chapter text in scrollable area
+- [x] Only one chapter expanded at a time
+
+#### Phase 1: Critical Bug Fixes (In Progress 🔄)
+- [ ] Fix "Generate Sample" button size (too large)
+- [ ] Fix pause/resume button flickering in GenerationProgressView
+- [ ] Add "Close" button when generation is paused/completed
+- [ ] Persist `generationProfile` to disk immediately after sample generation
+- [ ] Fix resumable job detection on app restart (ensure profile is saved)
+- [ ] Ensure job state is properly saved when pausing
+
+#### Phase 2: Replace Chapters with Pages (Planned 📋)
+- [ ] Create Page entity to replace Chapter entity:
+  - `Page`: id, bookId, pageNumber, text, characterCount, hasGeneratedAudio
+  - Remove Chapter and ChapterId entities entirely
+- [ ] Implement pagination logic during book import:
+  - Split text into pages (~2000 chars per page)
+  - Split at paragraph boundaries for clean breaks
+  - Store in `Book.pages` array
+- [ ] Update Book entity:
+  - Replace `chapters: [Chapter]` with `pages: [Page]`
+  - Update character count calculations
+- [ ] Update BookDetailView for pages:
+  - Show pages instead of chapters with lazy loading
+  - Expandable page cards with text preview
+  - Green checkmark for pages with generated audio
+  - Page number display (1, 2, 3...)
+- [ ] Add page selection for generation start point:
+  - "Start from page:" picker/dropdown
+  - Allow skipping front matter, TOC, etc.
+  - Default to page 1
+- [ ] Update SynthesisSegment to track page mapping:
+  - Add `pageNumber: Int` field
+  - Map segments to their source pages
+  - Mark pages as generated when all segments complete
+- [ ] Update GenerationProgressView:
+  - Show "Page X of Y" instead of "Segment X of Y"
+  - Group segments by page in the list
+  - Update progress indicators per page
+- [ ] Update all import flows (TXT, EPUB, PDF):
+  - Use pagination instead of chapter detection
+  - Consistent page breaks across formats
+
 ### Deliverables
-- Resumable audiobook generation working
-- Robust error handling and retry logic
-- Progress tracking with pause/resume
-- Segment audio files persisted
+- Resumable audiobook generation working ✅
+- Robust error handling and retry logic ✅
+- Progress tracking with pause/resume ✅ (bugs to fix)
+- Segment audio files persisted ✅
+- Page-based UI with granular control (in progress)
+- Generation profile persistence (in progress)
+- Reliable pause/resume functionality (in progress)
 
 ---
 

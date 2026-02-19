@@ -9,32 +9,106 @@ import Foundation
 import Combine
 import OSLog
 
+enum ProviderType {
+    case local
+    case cloud
+}
+
 @MainActor
 class ProviderSettingsViewModel: ObservableObject {
     private let logger = Logger.app
     private let providerManager: ProviderManager
     private var cancellables = Set<AnyCancellable>()
 
-    @Published var providers: [TTSProviderAdapter] = []
+    // Provider selection
+    @Published var selectedProviderType: ProviderType = .local
     @Published var selectedProviderId: String?
+
+    // Local providers
+    @Published var localProviders: [LocalProviderAdapter] = []
+    @Published var localVoices: [Voice] = []
+    @Published var selectedLocalVoiceId: String?
+
+    // Local TTS settings
+    @Published var localVoiceRate: Float = 1.0
+    @Published var localVoicePitch: Float = 0.0
+    @Published var localVoiceVolume: Float = 0.8
+
+    // Cloud providers
+    @Published var cloudProviders: [TTSProviderAdapter] = []
+    @Published var cloudVoices: [Voice] = []
+    @Published var selectedCloudVoiceId: String?
+
+    // API key management (cloud only)
     @Published var apiKey: String = ""
     @Published var isValidating: Bool = false
     @Published var validationMessage: String?
     @Published var validationSuccess: Bool = false
-
-    @Published var availableVoices: [Voice] = []
-    @Published var selectedVoiceId: String?
     @Published var isLoadingVoices: Bool = false
 
-    @Published var voiceSpeed: Double = 1.0
+    // Cloud TTS settings
+    @Published var cloudVoiceSpeed: Double = 1.0
     @Published var audioFormat: String = "mp3"
 
-    // Provider-specific settings
+    // Provider-specific settings (cloud)
     @Published var openAIModel: String = "tts-1"
     @Published var elevenLabsStability: Double = 0.5
     @Published var elevenLabsSimilarityBoost: Double = 0.75
     @Published var elevenLabsStyle: Double = 0.0
     @Published var elevenLabsUseSpeakerBoost: Bool = true
+
+    // UI state
+    @Published var premiumSectionExpanded: Bool = false
+
+    // Computed properties for unified access (for SampleGenerationView compatibility)
+    var allProviders: [any TTSProviderProtocol] {
+        var providers: [any TTSProviderProtocol] = []
+        providers.append(contentsOf: localProviders.map { $0 as any TTSProviderProtocol })
+        providers.append(contentsOf: cloudProviders.map { $0 as any TTSProviderProtocol })
+        return providers
+    }
+
+    var availableVoices: [Voice] {
+        if selectedProviderType == .local {
+            return localVoices
+        } else {
+            return cloudVoices
+        }
+    }
+
+    var selectedVoiceId: String? {
+        get {
+            if selectedProviderType == .local {
+                return selectedLocalVoiceId
+            } else {
+                return selectedCloudVoiceId
+            }
+        }
+        set {
+            if selectedProviderType == .local {
+                selectedLocalVoiceId = newValue
+            } else {
+                selectedCloudVoiceId = newValue
+            }
+        }
+    }
+
+    var voiceSpeed: Double {
+        get {
+            if selectedProviderType == .local {
+                return Double(localVoiceRate)
+            } else {
+                return cloudVoiceSpeed
+            }
+        }
+        set {
+            if selectedProviderType == .local {
+                localVoiceRate = Float(newValue)
+            } else {
+                cloudVoiceSpeed = newValue
+            }
+        }
+    }
 
     init(providerManager: ProviderManager = .shared) {
         self.providerManager = providerManager
@@ -47,39 +121,95 @@ class ProviderSettingsViewModel: ObservableObject {
             .store(in: &cancellables)
 
         loadProviders()
+        loadDefaultProvider()
     }
 
     // MARK: - Provider Management
 
     private func loadProviders() {
-        providers = providerManager.availableProviders
+        localProviders = providerManager.availableLocalProviders
+        cloudProviders = providerManager.availableCloudProviders
+    }
 
-        if selectedProviderId == nil, let firstProvider = providers.first {
-            selectedProviderId = firstProvider.providerId
+    private func loadDefaultProvider() {
+        // Load default provider from preferences (Apple TTS by default)
+        let defaultId = PreferencesManager.shared.defaultProviderId ?? "apple-tts"
+
+        if providerManager.isLocalProvider(defaultId) {
+            selectedProviderType = .local
+            selectedProviderId = defaultId
+            loadLocalProviderSettings()
+        } else {
+            selectedProviderType = .cloud
+            selectedProviderId = defaultId
+            loadCloudProviderSettings()
+        }
+    }
+
+    func selectLocalProvider(_ providerId: String) {
+        selectedProviderType = .local
+        selectedProviderId = providerId
+        loadLocalProviderSettings()
+
+        PreferencesManager.shared.defaultProviderId = providerId
+    }
+
+    func selectCloudProvider(_ providerId: String) {
+        selectedProviderType = .cloud
+        selectedProviderId = providerId
+        loadCloudProviderSettings()
+
+        PreferencesManager.shared.defaultProviderId = providerId
+    }
+
+    /// Unified method to select any provider (local or cloud)
+    func selectProvider(_ providerId: String) {
+        if providerManager.isLocalProvider(providerId) {
+            selectLocalProvider(providerId)
+        } else {
+            selectCloudProvider(providerId)
+        }
+    }
+
+    // MARK: - Local Provider Settings
+
+    private func loadLocalProviderSettings() {
+        guard let providerId = selectedProviderId,
+              providerManager.isLocalProvider(providerId) else {
+            return
+        }
+
+        // Load voices synchronously (local providers)
+        localVoices = providerManager.fetchLocalVoices(for: providerId)
+
+        if selectedLocalVoiceId == nil, let firstVoice = localVoices.first {
+            selectedLocalVoiceId = firstVoice.id
+        }
+
+        logger.info("Loaded \(self.localVoices.count) local voices for \(providerId)")
+    }
+
+    // MARK: - Cloud Provider Settings
+
+    private func loadCloudProviderSettings() {
+        guard let providerId = selectedProviderId,
+              !providerManager.isLocalProvider(providerId) else {
+            return
         }
 
         // Load API key status
-        if let providerId = selectedProviderId {
-            loadAPIKeyStatus(for: providerId)
-        }
-    }
-
-    func selectProvider(_ providerId: String) {
-        selectedProviderId = providerId
-        loadAPIKeyStatus(for: providerId)
-        availableVoices = []
-        selectedVoiceId = nil
-    }
-
-    private func loadAPIKeyStatus(for providerId: String) {
         if let config = providerManager.getConfiguration(for: providerId) {
             apiKey = "" // Don't display stored keys for security
             validationMessage = config.validationStatus == .valid ? "API key validated" : nil
             validationSuccess = config.validationStatus == .valid
         }
+
+        // Clear cloud voices (will be loaded on demand)
+        cloudVoices = []
+        selectedCloudVoiceId = nil
     }
 
-    // MARK: - API Key Management
+    // MARK: - API Key Management (Cloud Only)
 
     func saveAPIKey() {
         guard let providerId = selectedProviderId, !apiKey.isEmpty else {
@@ -141,8 +271,8 @@ class ProviderSettingsViewModel: ObservableObject {
             apiKey = ""
             validationMessage = "API key deleted"
             validationSuccess = false
-            availableVoices = []
-            selectedVoiceId = nil
+            cloudVoices = []
+            selectedCloudVoiceId = nil
             logger.info("API key deleted for \(providerId)")
         } catch {
             validationMessage = "Failed to delete API key: \(error.localizedDescription)"
@@ -157,14 +287,21 @@ class ProviderSettingsViewModel: ObservableObject {
             return
         }
 
+        // Local providers load voices synchronously
+        if providerManager.isLocalProvider(providerId) {
+            loadLocalProviderSettings()
+            return
+        }
+
+        // Cloud providers load voices asynchronously
         isLoadingVoices = true
 
         do {
             let voices = try await providerManager.fetchVoices(for: providerId)
-            availableVoices = voices
+            cloudVoices = voices
 
-            if selectedVoiceId == nil, let firstVoice = voices.first {
-                selectedVoiceId = firstVoice.id
+            if selectedCloudVoiceId == nil, let firstVoice = voices.first {
+                selectedCloudVoiceId = firstVoice.id
             }
 
             logger.info("Loaded \(voices.count) voices for \(providerId)")
@@ -179,12 +316,28 @@ class ProviderSettingsViewModel: ObservableObject {
     // MARK: - Settings Export
 
     func currentSettings() -> [String: String] {
+        if selectedProviderType == .local {
+            return currentLocalSettings().toDictionary()
+        } else {
+            return currentCloudSettings()
+        }
+    }
+
+    func currentLocalSettings() -> LocalTTSSettings {
+        LocalTTSSettings(
+            rate: localVoiceRate,
+            pitch: localVoicePitch,
+            volume: localVoiceVolume
+        )
+    }
+
+    func currentCloudSettings() -> [String: String] {
         guard let providerId = selectedProviderId else {
             return [:]
         }
 
         var settings: [String: String] = [
-            "speed": String(voiceSpeed),
+            "speed": String(cloudVoiceSpeed),
             "response_format": audioFormat
         ]
 
@@ -207,15 +360,29 @@ class ProviderSettingsViewModel: ObservableObject {
     }
 
     func currentGenerationProfile() -> GenerationProfile? {
-        guard let providerId = selectedProviderId,
-              let voiceId = selectedVoiceId else {
+        guard let providerId = selectedProviderId else {
+            return nil
+        }
+
+        let voiceId: String?
+        let voiceRate: Double
+
+        if selectedProviderType == .local {
+            voiceId = selectedLocalVoiceId
+            voiceRate = Double(localVoiceRate)
+        } else {
+            voiceId = selectedCloudVoiceId
+            voiceRate = cloudVoiceSpeed
+        }
+
+        guard let voiceId = voiceId else {
             return nil
         }
 
         return GenerationProfile(
             providerId: providerId,
             voiceId: voiceId,
-            voiceRate: voiceSpeed,
+            voiceRate: voiceRate,
             audioFormat: audioFormat,
             settings: currentSettings()
         )

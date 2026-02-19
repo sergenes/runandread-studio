@@ -28,7 +28,7 @@ class OpenAIProvider: TTSProviderAdapter {
 
     var pricingModel: ProviderPricingModel {
         // OpenAI TTS pricing: $15 per 1M characters (tts-1) or $30 per 1M (tts-1-hd)
-        .perCharacter(costPerCharacter: 0.000015) // Base model
+        .perCharacter(costPerMillion: 15.0) // Base model
     }
 
     // MARK: - Voice Fetching
@@ -41,42 +41,48 @@ class OpenAIProvider: TTSProviderAdapter {
                 name: "Alloy",
                 description: "Balanced and neutral voice",
                 language: "en",
-                gender: .neutral
+                gender: .neutral,
+                previewURL: nil
             ),
             Voice(
                 id: "echo",
                 name: "Echo",
                 description: "Warm and engaging voice",
                 language: "en",
-                gender: .male
+                gender: .male,
+                previewURL: nil
             ),
             Voice(
                 id: "fable",
                 name: "Fable",
                 description: "Clear and expressive voice",
                 language: "en",
-                gender: .neutral
+                gender: .neutral,
+                previewURL: nil
             ),
             Voice(
                 id: "onyx",
                 name: "Onyx",
                 description: "Deep and authoritative voice",
                 language: "en",
-                gender: .male
+                gender: .male,
+                previewURL: nil
             ),
             Voice(
                 id: "nova",
                 name: "Nova",
                 description: "Bright and energetic voice",
                 language: "en",
-                gender: .female
+                gender: .female,
+                previewURL: nil
             ),
             Voice(
                 id: "shimmer",
                 name: "Shimmer",
                 description: "Soft and gentle voice",
                 language: "en",
-                gender: .female
+                gender: .female,
+                previewURL: nil
             )
         ]
     }

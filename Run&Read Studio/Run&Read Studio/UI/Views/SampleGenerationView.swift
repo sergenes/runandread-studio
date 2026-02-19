@@ -97,7 +97,7 @@ struct SampleGenerationView: View {
                 .foregroundColor(.primary)
 
             Picker("Provider", selection: $providerViewModel.selectedProviderId) {
-                ForEach(providerViewModel.providers, id: \.providerId) { provider in
+                ForEach(providerViewModel.allProviders, id: \.providerId) { provider in
                     Text(provider.providerName).tag(provider.providerId as String?)
                 }
             }
@@ -235,6 +235,17 @@ struct SampleGenerationView: View {
                 }
             }
             .disabled(viewModel.isGenerating || viewModel.selectedProviderId == nil || viewModel.selectedVoiceId == nil)
+
+            // Progress indicator
+            if let progress = viewModel.generationProgress {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(progress)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
 
             if let error = viewModel.errorMessage {
                 Text(error)
@@ -380,14 +391,14 @@ struct SampleGenerationView: View {
 
 #Preview("Sample Generation") {
     SampleGenerationView(
-        book: MockData.sampleBook,
+        book: MockData.sampleBook1,
         onApplySettings: { _ in }
     )
 }
 
 #Preview("Dark Mode") {
     SampleGenerationView(
-        book: MockData.sampleBook,
+        book: MockData.sampleBook1,
         onApplySettings: { _ in }
     )
     .preferredColorScheme(.dark)

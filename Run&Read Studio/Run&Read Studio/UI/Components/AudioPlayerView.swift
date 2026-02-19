@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AVFoundation
+import Combine
 import OSLog
 
 /// Audio player component for sample playback
@@ -130,7 +131,7 @@ class AudioPlayer: NSObject, ObservableObject {
             isReady = true
             isLoading = false
 
-            logger.info("Audio loaded: \(String(format: "%.2f", duration))s duration")
+            logger.info("Audio loaded: \(String(format: "%.2f", self.duration))s duration")
         } catch {
             errorMessage = "Failed to load audio: \(error.localizedDescription)"
             isLoading = false

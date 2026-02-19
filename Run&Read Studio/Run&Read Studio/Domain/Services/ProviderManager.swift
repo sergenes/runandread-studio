@@ -6,38 +6,70 @@
 //
 
 import Foundation
+import Combine
 import OSLog
 
-/// Central manager for all TTS providers
+/// Central manager for all TTS providers (both local and cloud)
 class ProviderManager: ObservableObject {
     static let shared = ProviderManager()
 
     private let logger = Logger.tts
-    @Published private(set) var providers: [String: TTSProviderAdapter] = [:]
+
+    // Cloud providers
+    @Published private(set) var cloudProviders: [String: TTSProviderAdapter] = [:]
+
+    // Local providers
+    @Published private(set) var localProviders: [String: LocalProviderAdapter] = [:]
+
     @Published private(set) var configurations: [String: ProviderConfiguration] = [:]
 
     private init() {
         registerProviders()
         loadConfigurations()
+        setDefaultProvider()
     }
 
     // MARK: - Provider Registration
 
     private func registerProviders() {
+        // Register local providers
+        let appleTTS = AppleTTSProvider()
+        localProviders[appleTTS.providerId] = appleTTS
+
+        // Register cloud providers
         let openai = OpenAIProvider()
         let elevenlabs = ElevenLabsProvider()
 
-        providers[openai.providerId] = openai
-        providers[elevenlabs.providerId] = elevenlabs
+        cloudProviders[openai.providerId] = openai
+        cloudProviders[elevenlabs.providerId] = elevenlabs
 
-        logger.info("Registered \(self.providers.count) TTS providers")
+        logger.info("Registered \(self.localProviders.count) local + \(self.cloudProviders.count) cloud TTS providers")
+    }
+
+    private func setDefaultProvider() {
+        // Set Apple TTS as default if no default is set
+        if PreferencesManager.shared.defaultProviderId == nil {
+            PreferencesManager.shared.defaultProviderId = "apple-tts"
+            logger.info("Set Apple TTS as default provider")
+        }
     }
 
     // MARK: - Configuration Management
 
     private func loadConfigurations() {
-        // Load from preferences or create defaults
-        for (providerId, provider) in providers {
+        // Load local providers (always available, no API key needed)
+        for (providerId, provider) in localProviders {
+            configurations[providerId] = ProviderConfiguration(
+                providerId: providerId,
+                displayName: provider.providerName,
+                hasAPIKey: false, // Local providers don't use API keys
+                isEnabled: true, // Always enabled
+                validationStatus: .valid // Always valid
+            )
+        }
+
+        // Load cloud providers (require API keys)
+        for (providerId, provider) in cloudProviders {
             let hasAPIKey = KeychainManager.shared.hasAPIKey(for: providerId)
 
             configurations[providerId] = ProviderConfiguration(
@@ -59,20 +91,38 @@ class ProviderManager: ObservableObject {
 
     // MARK: - Provider Access
 
-    func getProvider(for providerId: String) -> TTSProviderAdapter? {
-        providers[providerId]
+    func getLocalProvider(for providerId: String) -> LocalProviderAdapter? {
+        localProviders[providerId]
+    }
+
+    func getCloudProvider(for providerId: String) -> TTSProviderAdapter? {
+        cloudProviders[providerId]
     }
 
     func getConfiguration(for providerId: String) -> ProviderConfiguration? {
         configurations[providerId]
     }
 
-    var availableProviders: [TTSProviderAdapter] {
-        Array(providers.values).sorted { $0.providerName < $1.providerName }
+    func isLocalProvider(_ providerId: String) -> Bool {
+        localProviders[providerId] != nil
     }
 
-    var enabledProviders: [TTSProviderAdapter] {
-        providers.values.filter { provider in
+    var availableLocalProviders: [LocalProviderAdapter] {
+        Array(localProviders.values).sorted { $0.providerName < $1.providerName }
+    }
+
+    var availableCloudProviders: [TTSProviderAdapter] {
+        Array(cloudProviders.values).sorted { $0.providerName < $1.providerName }
+    }
+
+    var enabledLocalProviders: [LocalProviderAdapter] {
+        localProviders.values.filter { provider in
+            configurations[provider.providerId]?.isEnabled == true
+        }.sorted { $0.providerName < $1.providerName }
+    }
+
+    var enabledCloudProviders: [TTSProviderAdapter] {
+        cloudProviders.values.filter { provider in
             configurations[provider.providerId]?.isEnabled == true
         }.sorted { $0.providerName < $1.providerName }
     }
@@ -110,7 +160,12 @@ class ProviderManager: ObservableObject {
     // MARK: - Validation
 
     func validateProvider(_ providerId: String) async throws -> Bool {
-        guard let provider = providers[providerId] else {
+        // Only cloud providers need validation (local providers don't have API keys)
+        guard let provider = cloudProviders[providerId] else {
+            // If it's a local provider, always valid
+            if localProviders[providerId] != nil {
+                return true
+            }
             throw ProviderError.invalidResponse
         }
 
@@ -134,10 +189,21 @@ class ProviderManager: ObservableObject {
     // MARK: - Voice Fetching
 
     func fetchVoices(for providerId: String) async throws -> [Voice] {
-        guard let provider = providers[providerId] else {
-            throw ProviderError.invalidResponse
+        // Check local providers first
+        if let localProvider = localProviders[providerId] {
+            return localProvider.fetchVoices()
         }
 
-        return try await provider.fetchVoices()
+        // Then check cloud providers
+        if let cloudProvider = cloudProviders[providerId] {
+            return try await cloudProvider.fetchVoices()
+        }
+
+        throw ProviderError.invalidResponse
+    }
+
+    // Synchronous voice fetching for local providers
+    func fetchLocalVoices(for providerId: String) -> [Voice] {
+        localProviders[providerId]?.fetchVoices() ?? []
     }
 }

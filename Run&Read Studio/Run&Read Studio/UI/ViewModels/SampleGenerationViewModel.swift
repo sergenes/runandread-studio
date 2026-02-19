@@ -24,6 +24,7 @@ class SampleGenerationViewModel: ObservableObject {
     @Published var providerSettings: [String: String] = [:]
 
     @Published var isGenerating: Bool = false
+    @Published var generationProgress: String?
     @Published var generatedSample: GeneratedSample?
     @Published var errorMessage: String?
 
@@ -54,8 +55,13 @@ class SampleGenerationViewModel: ObservableObject {
         isGenerating = true
         errorMessage = nil
         generatedSample = nil
+        generationProgress = "Preparing..."
 
         do {
+            generationProgress = "Extracting text excerpt..."
+            await Task.yield() // Allow UI to update
+
+            generationProgress = "Synthesizing audio..."
             let sample = try await sampleService.generateSample(
                 from: book,
                 excerptLocation: selectedExcerptLocation,
@@ -65,15 +71,22 @@ class SampleGenerationViewModel: ObservableObject {
                 settings: providerSettings
             )
 
+            generationProgress = "Processing audio file..."
+            await Task.yield() // Allow UI to update
+
             generatedSample = sample
             logger.info("Sample generated successfully")
 
             // Update estimates based on sample metrics
+            generationProgress = "Calculating estimates..."
             updateEstimates(from: sample)
+
+            generationProgress = nil
 
         } catch {
             errorMessage = "Failed to generate sample: \(error.localizedDescription)"
             logger.error("Sample generation failed: \(error)")
+            generationProgress = nil
         }
 
         isGenerating = false
@@ -84,26 +97,42 @@ class SampleGenerationViewModel: ObservableObject {
     private func updateEstimates(from sample: GeneratedSample) {
         let characterCount = book.totalCharacterCount
 
-        // Duration estimate
-        estimatedDuration = estimationService.estimateDuration(
-            characterCount: characterCount,
-            voiceRate: voiceSpeed
-        )
+        // Duration estimate - use actual sample duration to extrapolate
+        let sampleCharCount = sample.text.count
+        if sampleCharCount > 0 {
+            let timePerChar = sample.duration / Double(sampleCharCount)
+            estimatedDuration = timePerChar * Double(characterCount)
+        } else {
+            estimatedDuration = estimationService.estimateDuration(
+                characterCount: characterCount,
+                voiceRate: voiceSpeed
+            )
+        }
 
-        // Cost estimate
-        estimatedCost = estimationService.estimateCost(
-            characterCount: characterCount,
-            pricingModel: sample.provider.pricingModel
-        )
+        // Cost estimate - use sample cost if available
+        if let sampleCost = sample.cost {
+            let costPerChar = sampleCost / Decimal(sampleCharCount)
+            estimatedCost = costPerChar * Decimal(characterCount)
+        } else {
+            // Free provider (local TTS)
+            estimatedCost = nil
+        }
 
-        // Wall time estimate
-        estimatedWallTime = estimationService.estimateWallTime(
-            characterCount: characterCount,
-            sampleMetrics: sample.synthesisResult.usageMetrics,
-            concurrency: PreferencesManager.shared.concurrencyLimit
-        )
+        // Wall time estimate - for local providers, use real-time factor
+        if sample.isLocal {
+            // Local synthesis is typically real-time or faster
+            estimatedWallTime = (estimatedDuration ?? 0)...(estimatedDuration ?? 0) * 1.2
+        } else {
+            // Cloud providers have API latency
+            estimatedWallTime = nil
+        }
 
-        logger.info("Estimates updated: duration=\(String(format: "%.0f", estimatedDuration ?? 0))s, cost=$\(estimatedCost ?? 0)")
+        let logLine = "Estimates updated: duration=\(String(format: "%.0f", self.estimatedDuration ?? 0))s"
+        if let cost = self.estimatedCost {
+            logger.info("\(logLine), cost=$\(cost)")
+        } else {
+            logger.info("\(logLine), cost=FREE")
+        }
     }
 
     func calculateEstimates(providerId: String, pricingModel: ProviderPricingModel) {
@@ -121,7 +150,12 @@ class SampleGenerationViewModel: ObservableObject {
             pricingModel: pricingModel
         )
 
-        logger.info("Basic estimates calculated: duration=\(String(format: "%.0f", estimatedDuration ?? 0))s, cost=$\(estimatedCost ?? 0)")
+        let logLine = "Basic estimates calculated: duration=\(String(format: "%.0f", self.estimatedDuration ?? 0))s"
+        if let cost = self.estimatedCost {
+            logger.info("\(logLine), cost=$\(cost)")
+        } else {
+            logger.info("\(logLine), cost=FREE")
+        }
     }
 
     // MARK: - Profile Management

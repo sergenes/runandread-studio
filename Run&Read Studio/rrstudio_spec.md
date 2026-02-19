@@ -1,8 +1,8 @@
 # Run&Read Studio (macOS) — High-Level Product + Architecture Plan
 
-Goal: a macOS SwiftUI app (MVVM + Combine) that lets users import `EPUB`, `PDF`, or `TXT` and create audiobooks via multiple TTS providers (OpenAI, ElevenLabs, etc.), with sampling, cost/time estimation, resumable generation, playback, and export (`mp3` + `randr`).
+Goal: a macOS SwiftUI app (MVVM + Combine) that lets users import `EPUB`, `PDF`, or `TXT` and create audiobooks using **built-in local TTS** (Apple's AVSpeechSynthesizer - free, offline, no API keys required) as the default option, with optional premium cloud providers (OpenAI, ElevenLabs, etc.) for higher quality. Includes sampling, cost/time estimation, resumable generation, playback, and export (`mp3` + `randr`).
 
-Non-goals (v1): editing text like a full ebook editor, full DAW features, cloud sync/multi-device, social sharing.
+Non-goals (v1): editing text like a full ebook editor, full DAW features, cloud sync/multi-device, social sharing, advanced local models (MLX-Audio reserved for v2).
 
 ---
 
@@ -29,15 +29,16 @@ Non-goals (v1): editing text like a full ebook editor, full DAW features, cloud 
 ### Key user stories
 1) Import a book (EPUB/PDF/TXT) → see it in Library with metadata.
 2) Allow the user to choose the starting point within the book
-   (Ebooks and PDFs often begin with sections that don’t need to be read aloud by text-to-speech, such as the table of contents, title page, copyright notice, dedication, etc.)
-3) Choose TTS provider + voice + settings.
-4) Generate a short sample (e.g., 30–60s) → play it.
-5) See estimate for total duration, processing time, and cost before starting.
-6) Start generation → see progress and per-chapter/segment status.
-7) Pause and resume later *from the exact position*.
-8) When done, play the audiobook in-app.
-9) Export to `mp3` and `randr` (app-native bundle).
-10) Configure provider API keys (persist securely).
+   (Ebooks and PDFs often begin with sections that don't need to be read aloud by text-to-speech, such as the table of contents, title page, copyright notice, dedication, etc.)
+3) **Use built-in Apple TTS immediately (free, no setup)** or optionally configure premium cloud providers.
+4) Choose TTS provider + voice + settings.
+5) Generate a short sample (e.g., 30–60s) → play it.
+6) See estimate for total duration and processing time (**cost shown only for paid providers**).
+7) Start generation → see progress and per-chapter/segment status.
+8) Pause and resume later *from the exact position*.
+9) When done, play the audiobook in-app.
+10) Export to `mp3` and `randr` (app-native bundle).
+11) Configure provider API keys for premium providers (persist securely).
 
 ---
 
@@ -154,15 +155,50 @@ stateDiagram-v2
 
 ## 6) Provider Abstraction (TTS)
 
+### Dual Provider Architecture
+
+**Local Providers** (Free, Offline, Default)
+- **Apple TTS (AVSpeechSynthesizer)** - v1 default, built-in, no setup required
+- **Future local models** (v2+): MLX-Audio, other open-source engines
+- **Protocol**: `LocalProviderAdapter` for offline synthesis
+- **No API keys**: Immediately available to all users
+- **Audio format**: `.m4a` (AAC) for storage efficiency
+
+**Cloud Providers** (Premium, Optional)
+- **OpenAI TTS**, **ElevenLabs**, **Deepgram**, etc.
+- **Protocol**: `TTSProviderAdapter` (existing)
+- **Requires API keys**: User-provided, stored securely in Keychain
+- **Higher quality**: Premium voices and features
+
 ### Provider adapter contract (conceptual)
-- **Support multiple external providers** (OpenAI, ElevenLabs, Deepgram, etc.)
-- **Support multiple local providers (v2)**: native Apple APIs, MLX-Audio models
+
+**LocalProviderAdapter** (new for v1):
+- Capabilities:
+  - max text length (typically unlimited for local)
+  - supported formats (`.m4a` default)
+  - system voices (enhanced/premium quality filter)
+  - pitch/rate/volume controls
+- Operations:
+  - `synthesize(text, voice, settings)` -> audio file URL + duration
+  - `fetchVoices()` -> list of system voices (filtered to enhanced quality)
+  - `isAvailable()` -> always true (built-in)
+- Settings:
+  - Voice selection from system voices
+  - Rate (0.5x to 2.0x speaking speed)
+  - Pitch adjustment (-1.0 to 1.0)
+  - Volume (0.0 to 1.0)
+- Segmentation:
+  - Uses SegmentationService to chunk at 3000-4000 chars
+  - Consistent with cloud provider approach
+
+**TTSProviderAdapter** (cloud providers):
 - Capabilities:
   - max text length, supported formats, voice list, streaming vs non-streaming
   - pricing model inputs (chars/tokens/minutes)
 - Operations:
-  - synthesize(text, voice, settings) -> audio bytes/asset + usage metrics (chars/tokens)
-  - fetchVoices() (optional)
+  - `synthesize(text, voice, settings)` -> audio bytes/asset + usage metrics (chars/tokens)
+  - `fetchVoices()` (optional)
+  - `validateCredentials()` -> async validation
 - **Per-provider settings UI**:
   - voice selection dropdown
   - speed/rate slider
@@ -170,10 +206,11 @@ stateDiagram-v2
   - provider-specific advanced settings
 
 ### Credentials
-- Store API keys in macOS Keychain.
-- Persist only references/identifiers in app database.
-- Provide a Settings UX for validation (test call or "fetch voices").
-- Local providers (v2): no API key needed.
+- **Local providers**: No credentials needed
+- **Cloud providers**: Store API keys in macOS Keychain
+- Persist only references/identifiers in app database
+- Provide Settings UX for validation (test call or "fetch voices")
+- First-time voice download disclaimer for enhanced Apple voices
 
 ---
 
@@ -226,11 +263,22 @@ Persist:
   - sample duration target (e.g., 30–60 seconds) or sample text length
   - provider + voice + settings
 - App generates sample audio and captures:
-  - provider-reported usage (chars/tokens)
+  - provider-reported usage (chars/tokens) **[cloud providers only]**
   - actual audio duration
   - actual latency (wall time)
 
 ### Full estimate
+
+**For Local Providers (Apple TTS):**
+- **Duration**: Use formula `totalSeconds = (characterCount × 0.08) / voiceRate`
+  - 80ms per character baseline
+  - Adjusted by voice rate setting (0.5x to 2.0x)
+- **Cost**: Not shown (free, always)
+- **Processing time**: Based on text length and playback speed
+  - "Real-time synthesis" or "X minutes estimated"
+  - **Disclaimer**: "First-time use of enhanced voices may require download"
+
+**For Cloud Providers:**
 - Use sample metrics + full text stats:
   - total chars/tokens per segment/chapter
   - predicted audio duration from sample speaking rate
@@ -241,9 +289,9 @@ Persist:
   - Adjust by `voiceRate` setting (speed multiplier)
 
 Display as:
-- duration estimate (hh:mm)
-- cost estimate (static pricing for v1; v2 may add dynamic fetching)
-- time-to-complete estimate (range)
+- duration estimate (hh:mm) **[always shown]**
+- cost estimate (USD) **[cloud providers only]**
+- time-to-complete estimate (range) **[shown based on provider type]**
 
 ---
 
@@ -368,14 +416,23 @@ Books/
   - Visual preview of pages with navigation
   - Confirm starting point before TTS generation
 
-#### Provider Settings View (per provider)
-- **Provider selection** dropdown
-- **Voice selection** dropdown (fetched from provider)
-- **Speed/rate slider**
-- **Format options** (mp3, wav, etc.)
-- **Advanced settings** (provider-specific)
-- **API key input** + validation button
-- **Test synthesis** button (generates short sample)
+#### Provider Settings View (dual sections)
+- **Free Provider Section** (always available):
+  - **Apple TTS (Built-in)**
+  - Voice selection (enhanced quality voices only)
+  - Rate slider (0.5x to 2.0x)
+  - Pitch adjustment (-1.0 to 1.0)
+  - Volume control (0.0 to 1.0)
+  - First-time download disclaimer for enhanced voices
+
+- **Premium Providers Section** (requires API key):
+  - **Provider selection**: OpenAI TTS, ElevenLabs, etc.
+  - **API key input** + validation button
+  - **Voice selection** dropdown (fetched from provider)
+  - **Speed/rate slider**
+  - **Format options** (mp3, wav, etc.)
+  - **Advanced settings** (provider-specific)
+  - **Test synthesis** button (generates short sample)
 
 #### Other Screens
 - Import flow: choose file → parsing preview (especially for PDF) → confirm metadata (title/author) → select starting point

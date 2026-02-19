@@ -103,7 +103,7 @@ class FileSystemManager {
             logger.warning("Failed to scan library directory")
             return []
         }
-        
+
         let bookIds = contents.compactMap { url -> BookId? in
             guard let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
                   isDirectory == true,
@@ -112,8 +112,21 @@ class FileSystemManager {
             }
             return BookId(value: uuid)
         }
-        
+
         logger.info("Found \(bookIds.count) books in library")
         return bookIds
+    }
+
+    // MARK: - Temporary Directory
+
+    func createTempDirectory() -> URL {
+        let tempDir = fileManager.temporaryDirectory
+            .appendingPathComponent("Run&Read Studio", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+        try? fileManager.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        logger.debug("Created temp directory: \(tempDir.path)")
+
+        return tempDir
     }
 }

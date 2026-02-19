@@ -201,20 +201,23 @@ struct BookDetailView: View {
     private func calculateEstimates(for profile: GenerationProfile) -> BookEstimates? {
         let estimationService = DefaultEstimationService()
 
-        // Get provider for pricing
-        guard let provider = ProviderManager.shared.getProvider(for: profile.providerId) else {
-            return nil
-        }
-
         let duration = estimationService.estimateDuration(
             characterCount: book.totalCharacterCount,
             voiceRate: profile.voiceRate
         )
 
-        let cost = estimationService.estimateCost(
-            characterCount: book.totalCharacterCount,
-            pricingModel: provider.pricingModel
-        )
+        // Get cost - only for cloud providers
+        let cost: Decimal
+        if ProviderManager.shared.isLocalProvider(profile.providerId) {
+            cost = 0 // Free for local providers
+        } else if let provider = ProviderManager.shared.getCloudProvider(for: profile.providerId) {
+            cost = estimationService.estimateCost(
+                characterCount: book.totalCharacterCount,
+                pricingModel: provider.pricingModel
+            )
+        } else {
+            return nil
+        }
 
         return BookEstimates(
             duration: duration,

@@ -31,7 +31,7 @@ class SampleGenerationService {
     ///   - targetDuration: Target duration in seconds (will extract appropriate text length)
     ///   - providerId: TTS provider to use
     ///   - voiceId: Voice ID to use
-    ///   - settings: Provider-specific settings
+    ///   - settings: Provider-specific settings (for cloud) or LocalTTSSettings (for local)
     /// - Returns: Generated sample with audio and metrics
     func generateSample(
         from book: Book,
@@ -43,8 +43,100 @@ class SampleGenerationService {
     ) async throws -> GeneratedSample {
         logger.info("Generating sample from book: \(book.title)")
 
-        // Get provider and voice
-        guard let provider = providerManager.getProvider(for: providerId) else {
+        // Check if local or cloud provider
+        if providerManager.isLocalProvider(providerId) {
+            return try await generateLocalSample(
+                from: book,
+                excerptLocation: excerptLocation,
+                targetDuration: targetDuration,
+                providerId: providerId,
+                voiceId: voiceId,
+                settings: settings
+            )
+        } else {
+            return try await generateCloudSample(
+                from: book,
+                excerptLocation: excerptLocation,
+                targetDuration: targetDuration,
+                providerId: providerId,
+                voiceId: voiceId,
+                settings: settings
+            )
+        }
+    }
+
+    // MARK: - Local Provider Sample Generation
+
+    private func generateLocalSample(
+        from book: Book,
+        excerptLocation: ExcerptLocation,
+        targetDuration: TimeInterval,
+        providerId: String,
+        voiceId: String,
+        settings: [String: String]
+    ) async throws -> GeneratedSample {
+        // Get local provider and voice
+        guard let provider = providerManager.getLocalProvider(for: providerId) else {
+            throw SampleGenerationError.providerNotFound
+        }
+
+        let voices = provider.fetchVoices()
+        guard let voice = voices.first(where: { $0.id == voiceId }) else {
+            throw SampleGenerationError.voiceNotFound
+        }
+
+        // Extract excerpt text
+        let rawText = extractExcerpt(from: book, location: excerptLocation, targetDuration: targetDuration)
+
+        // Normalize text
+        let presetString = PreferencesManager.shared.normalizationPreset
+        let preset: NormalizationPreset = presetString == "literal" ? .literal : .narrationFriendly
+        let normalizedText = textNormalizationService.normalize(rawText, preset: preset)
+
+        logger.info("Extracted excerpt: \(normalizedText.count) characters")
+
+        // Parse local settings
+        let localSettings = LocalTTSSettings(
+            rate: Float(settings["rate"] ?? "1.0") ?? 1.0,
+            pitch: Float(settings["pitch"] ?? "0.0") ?? 0.0,
+            volume: Float(settings["volume"] ?? "0.8") ?? 0.8
+        )
+
+        // Synthesize locally (no network call)
+        let result = try await provider.synthesize(
+            text: normalizedText,
+            voice: voice,
+            settings: localSettings
+        )
+
+        logger.info("Local sample generated: \(result.audioFileURL.path), \(String(format: "%.2f", result.durationSeconds))s duration")
+
+        // Load audio file data
+        let audioData = try Data(contentsOf: result.audioFileURL)
+
+        return GeneratedSample(
+            audioData: audioData,
+            text: normalizedText,
+            rawText: rawText,
+            voice: voice,
+            providerType: .local(provider),
+            duration: result.durationSeconds,
+            cost: nil // Free for local providers
+        )
+    }
+
+    // MARK: - Cloud Provider Sample Generation
+
+    private func generateCloudSample(
+        from book: Book,
+        excerptLocation: ExcerptLocation,
+        targetDuration: TimeInterval,
+        providerId: String,
+        voiceId: String,
+        settings: [String: String]
+    ) async throws -> GeneratedSample {
+        // Get cloud provider and voice
+        guard let provider = providerManager.getCloudProvider(for: providerId) else {
             throw SampleGenerationError.providerNotFound
         }
 
@@ -57,30 +149,42 @@ class SampleGenerationService {
         let rawText = extractExcerpt(from: book, location: excerptLocation, targetDuration: targetDuration)
 
         // Normalize text
-        let normalizedText = textNormalizationService.normalize(
-            rawText,
-            preset: PreferencesManager.shared.normalizationPreset
-        )
+        let presetString = PreferencesManager.shared.normalizationPreset
+        let preset: NormalizationPreset = presetString == "literal" ? .literal : .narrationFriendly
+        let normalizedText = textNormalizationService.normalize(rawText, preset: preset)
 
         logger.info("Extracted excerpt: \(normalizedText.count) characters")
 
-        // Synthesize
+        // Synthesize via cloud API
         let result = try await provider.synthesize(
             text: normalizedText,
             voice: voice,
             settings: settings
         )
 
-        logger.info("Sample generated: \(result.audioData.count) bytes, \(String(format: "%.2f", result.durationSeconds))s duration")
+        logger.info("Cloud sample generated: \(result.audioData.count) bytes, \(String(format: "%.2f", result.durationSeconds))s duration")
+
+        // Calculate cost
+        let cost = calculateCost(
+            characterCount: normalizedText.count,
+            pricingModel: provider.pricingModel
+        )
 
         return GeneratedSample(
             audioData: result.audioData,
             text: normalizedText,
             rawText: rawText,
             voice: voice,
-            provider: provider,
-            synthesisResult: result
+            providerType: .cloud(provider),
+            duration: result.durationSeconds,
+            cost: cost
         )
+    }
+
+    // MARK: - Cost Calculation
+
+    private func calculateCost(characterCount: Int, pricingModel: ProviderPricingModel) -> Decimal {
+        return pricingModel.estimateCost(characters: characterCount)
     }
 
     // MARK: - Text Extraction
@@ -165,10 +269,33 @@ class SampleGenerationService {
 
 // MARK: - Supporting Types
 
-enum ExcerptLocation {
+enum ExcerptLocation: Hashable {
     case bookStart
     case chapter(Int)
     case custom(chapterIndex: Int, characterOffset: Int)
+}
+
+enum SampleProviderType {
+    case local(LocalProviderAdapter)
+    case cloud(TTSProviderAdapter)
+
+    var providerId: String {
+        switch self {
+        case .local(let provider):
+            return provider.providerId
+        case .cloud(let provider):
+            return provider.providerId
+        }
+    }
+
+    var providerName: String {
+        switch self {
+        case .local(let provider):
+            return provider.providerName
+        case .cloud(let provider):
+            return provider.providerName
+        }
+    }
 }
 
 struct GeneratedSample {
@@ -176,8 +303,23 @@ struct GeneratedSample {
     let text: String
     let rawText: String
     let voice: Voice
-    let provider: TTSProviderAdapter
-    let synthesisResult: SynthesisResult
+    let providerType: SampleProviderType
+    let duration: Double
+    let cost: Decimal?
+
+    var isLocal: Bool {
+        if case .local = providerType {
+            return true
+        }
+        return false
+    }
+
+    var isCloud: Bool {
+        if case .cloud = providerType {
+            return true
+        }
+        return false
+    }
 }
 
 enum SampleGenerationError: LocalizedError {

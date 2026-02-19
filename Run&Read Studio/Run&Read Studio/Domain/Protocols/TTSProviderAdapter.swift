@@ -8,7 +8,7 @@
 import Foundation
 
 /// Protocol defining the contract for TTS provider adapters
-protocol TTSProviderAdapter {
+protocol TTSProviderAdapter: TTSProviderProtocol {
     /// Unique identifier for this provider (e.g., "openai", "elevenlabs")
     var providerId: String { get }
     

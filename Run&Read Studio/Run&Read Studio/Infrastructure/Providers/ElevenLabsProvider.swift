@@ -28,8 +28,8 @@ class ElevenLabsProvider: TTSProviderAdapter {
 
     var pricingModel: ProviderPricingModel {
         // ElevenLabs pricing varies by plan; using Creator tier as baseline
-        // ~$0.30 per 1000 characters
-        .perCharacter(costPerCharacter: 0.0003)
+        // ~$300 per 1M characters
+        .perCharacter(costPerMillion: 300.0)
     }
 
     // MARK: - Voice Fetching

@@ -35,19 +35,11 @@ struct ProviderSettingsView: View {
             // Content
             ScrollView {
                 VStack(spacing: 24) {
-                    // Provider Selection
-                    providerSelectionSection
+                    // Free Provider Section (Always visible)
+                    freeProviderSection
 
-                    if viewModel.selectedProviderId != nil {
-                        // API Key Section
-                        apiKeySection
-
-                        // Voice Settings Section
-                        voiceSettingsSection
-
-                        // Provider-Specific Settings
-                        providerSpecificSettings
-                    }
+                    // Premium Providers Section (Collapsible)
+                    premiumProvidersSection
                 }
                 .padding()
             }
@@ -56,50 +48,226 @@ struct ProviderSettingsView: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    // MARK: - Provider Selection
+    // MARK: - Free Provider Section
 
-    private var providerSelectionSection: some View {
+    private var freeProviderSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("TTS Provider")
-                .font(.headline)
-                .foregroundColor(.primary)
+            HStack {
+                Text("Free Provider")
+                    .font(.headline)
+                    .foregroundColor(.primary)
 
-            Picker("Provider", selection: $viewModel.selectedProviderId) {
-                ForEach(viewModel.providers, id: \.providerId) { provider in
-                    Text(provider.providerName)
-                        .tag(provider.providerId as String?)
+                Spacer()
+
+                Text("No API Key Required")
+                    .font(.caption)
+                    .foregroundColor(.green)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.green.opacity(0.1))
+                    .cornerRadius(4)
+            }
+
+            VStack(alignment: .leading, spacing: 16) {
+                // Provider name (Apple TTS)
+                if let provider = viewModel.localProviders.first {
+                    HStack {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .foregroundColor(.accentColor)
+                        Text(provider.providerName)
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                        Spacer()
+                        Text("Built-in • Offline")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .padding()
+                    .background(Color.surface.opacity(0.5))
+                    .cornerRadius(8)
+                }
+
+                Divider()
+
+                // Voice Selection
+                if !viewModel.localVoices.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Voice")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+
+                        Picker("Voice", selection: $viewModel.selectedLocalVoiceId) {
+                            ForEach(viewModel.localVoices) { voice in
+                                VStack(alignment: .leading) {
+                                    Text(voice.name)
+                                    if let lang = voice.language {
+                                        Text(lang)
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+                                .tag(voice.id as String?)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+
+                    Divider()
+
+                    // Rate Slider
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Speaking Rate")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Text(String(format: "%.2fx", viewModel.localVoiceRate))
+                                .font(.subheadline)
+                                .foregroundColor(.primary)
+                                .monospacedDigit()
+                        }
+
+                        Slider(value: Binding(
+                            get: { Double(viewModel.localVoiceRate) },
+                            set: { viewModel.localVoiceRate = Float($0) }
+                        ), in: 0.5...2.0, step: 0.05)
+                    }
+
+                    Divider()
+
+                    // Pitch Slider
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Pitch")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Text(String(format: "%.2f", viewModel.localVoicePitch))
+                                .font(.subheadline)
+                                .foregroundColor(.primary)
+                                .monospacedDigit()
+                        }
+
+                        Slider(value: Binding(
+                            get: { Double(viewModel.localVoicePitch) },
+                            set: { viewModel.localVoicePitch = Float($0) }
+                        ), in: -1.0...1.0, step: 0.05)
+                    }
+
+                    Divider()
+
+                    // Volume Slider
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Volume")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Text(String(format: "%.2f", viewModel.localVoiceVolume))
+                                .font(.subheadline)
+                                .foregroundColor(.primary)
+                                .monospacedDigit()
+                        }
+
+                        Slider(value: Binding(
+                            get: { Double(viewModel.localVoiceVolume) },
+                            set: { viewModel.localVoiceVolume = Float($0) }
+                        ), in: 0.0...1.0, step: 0.05)
+                    }
+
+                    Divider()
+
+                    // Disclaimer
+                    HStack(spacing: 8) {
+                        Image(systemName: "info.circle")
+                            .foregroundColor(.secondary)
+                        Text("Enhanced voices may require download on first use")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.vertical, 8)
                 }
             }
-            .pickerStyle(.segmented)
-            .onChange(of: viewModel.selectedProviderId) { oldValue, newValue in
-                if let providerId = newValue {
-                    viewModel.selectProvider(providerId)
-                }
-            }
-
-            if let providerId = viewModel.selectedProviderId,
-               let provider = viewModel.providers.first(where: { $0.providerId == providerId }) {
-                capabilitiesInfo(for: provider)
-            }
+            .padding()
+            .background(Color.surface)
+            .cornerRadius(8)
         }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
     }
 
-    private func capabilitiesInfo(for provider: TTSProviderAdapter) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 16) {
-                Label("Max length: \(provider.capabilities.maxTextLength) chars", systemImage: "textformat.size")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+    // MARK: - Premium Providers Section
 
-                Label("Streaming: \(provider.capabilities.supportsStreaming ? "Yes" : "No")", systemImage: "waveform")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+    private var premiumProvidersSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            // Section Header (Collapsible)
+            Button(action: {
+                withAnimation {
+                    viewModel.premiumSectionExpanded.toggle()
+                }
+            }) {
+                HStack {
+                    Text("Premium Providers")
+                        .font(.headline)
+                        .foregroundColor(.primary)
+
+                    Spacer()
+
+                    Text("Requires API Key")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.orange.opacity(0.1))
+                        .cornerRadius(4)
+
+                    Image(systemName: viewModel.premiumSectionExpanded ? "chevron.up" : "chevron.down")
+                        .foregroundColor(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+
+            // Expanded Content
+            if viewModel.premiumSectionExpanded {
+                VStack(alignment: .leading, spacing: 16) {
+                    // Provider Selection
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Provider")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+
+                        Picker("Provider", selection: Binding(
+                            get: { viewModel.selectedProviderType == .cloud ? viewModel.selectedProviderId : nil },
+                            set: { if let id = $0 { viewModel.selectCloudProvider(id) } }
+                        )) {
+                            ForEach(viewModel.cloudProviders, id: \.providerId) { provider in
+                                Text(provider.providerName).tag(provider.providerId as String?)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+
+                    Divider()
+
+                    // API Key Section
+                    apiKeySection
+
+                    // Voice Settings (if validated)
+                    if viewModel.validationSuccess {
+                        Divider()
+                        cloudVoiceSettingsSection
+                    }
+
+                    // Provider-Specific Settings
+                    if viewModel.validationSuccess {
+                        Divider()
+                        providerSpecificSettings
+                    }
+                }
+                .padding()
+                .background(Color.surface)
+                .cornerRadius(8)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.top, 8)
     }
 
     // MARK: - API Key Section
@@ -107,7 +275,8 @@ struct ProviderSettingsView: View {
     private var apiKeySection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("API Key")
-                .font(.headline)
+                .font(.subheadline)
+                .fontWeight(.medium)
                 .foregroundColor(.primary)
 
             HStack {
@@ -148,24 +317,22 @@ struct ProviderSettingsView: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
     }
 
-    // MARK: - Voice Settings
+    // MARK: - Cloud Voice Settings
 
-    private var voiceSettingsSection: some View {
+    private var cloudVoiceSettingsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Voice Settings")
-                    .font(.headline)
+                    .font(.subheadline)
+                    .fontWeight(.medium)
                     .foregroundColor(.primary)
 
                 Spacer()
 
-                if !viewModel.availableVoices.isEmpty {
-                    Text("\(viewModel.availableVoices.count) voices available")
+                if !viewModel.cloudVoices.isEmpty {
+                    Text("\(viewModel.cloudVoices.count) voices available")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 } else {
@@ -177,18 +344,18 @@ struct ProviderSettingsView: View {
                             await viewModel.loadVoices()
                         }
                     }
-                    .disabled(viewModel.isLoadingVoices || !viewModel.validationSuccess)
+                    .disabled(viewModel.isLoadingVoices)
                 }
             }
 
-            if !viewModel.availableVoices.isEmpty {
+            if !viewModel.cloudVoices.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Voice")
-                        .font(.subheadline)
+                        .font(.caption)
                         .foregroundColor(.secondary)
 
-                    Picker("Voice", selection: $viewModel.selectedVoiceId) {
-                        ForEach(viewModel.availableVoices) { voice in
+                    Picker("Voice", selection: $viewModel.selectedCloudVoiceId) {
+                        ForEach(viewModel.cloudVoices) { voice in
                             VStack(alignment: .leading) {
                                 Text(voice.name)
                                 if let description = voice.description {
@@ -208,22 +375,19 @@ struct ProviderSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Speed")
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundColor(.secondary)
                         Spacer()
-                        Text(String(format: "%.2fx", viewModel.voiceSpeed))
-                            .font(.subheadline)
+                        Text(String(format: "%.2fx", viewModel.cloudVoiceSpeed))
+                            .font(.caption)
                             .foregroundColor(.primary)
                             .monospacedDigit()
                     }
 
-                    Slider(value: $viewModel.voiceSpeed, in: 0.25...4.0, step: 0.25)
+                    Slider(value: $viewModel.cloudVoiceSpeed, in: 0.25...4.0, step: 0.25)
                 }
             }
         }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
     }
 
     // MARK: - Provider-Specific Settings
@@ -240,12 +404,13 @@ struct ProviderSettingsView: View {
     private var openAISettings: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("OpenAI Settings")
-                .font(.headline)
+                .font(.subheadline)
+                .fontWeight(.medium)
                 .foregroundColor(.primary)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Model")
-                    .font(.subheadline)
+                    .font(.caption)
                     .foregroundColor(.secondary)
 
                 Picker("Model", selection: $viewModel.openAIModel) {
@@ -255,26 +420,24 @@ struct ProviderSettingsView: View {
                 .pickerStyle(.radioGroup)
             }
         }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
     }
 
     private var elevenLabsSettings: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("ElevenLabs Settings")
-                .font(.headline)
+                .font(.subheadline)
+                .fontWeight(.medium)
                 .foregroundColor(.primary)
 
             Group {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Stability")
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundColor(.secondary)
                         Spacer()
                         Text(String(format: "%.2f", viewModel.elevenLabsStability))
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundColor(.primary)
                             .monospacedDigit()
                     }
@@ -289,11 +452,11 @@ struct ProviderSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Similarity Boost")
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundColor(.secondary)
                         Spacer()
                         Text(String(format: "%.2f", viewModel.elevenLabsSimilarityBoost))
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundColor(.primary)
                             .monospacedDigit()
                     }
@@ -305,32 +468,10 @@ struct ProviderSettingsView: View {
 
                 Divider()
 
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Style")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                        Spacer()
-                        Text(String(format: "%.2f", viewModel.elevenLabsStyle))
-                            .font(.subheadline)
-                            .foregroundColor(.primary)
-                            .monospacedDigit()
-                    }
-                    Slider(value: $viewModel.elevenLabsStyle, in: 0...1, step: 0.05)
-                    Text("Higher values add more expressiveness")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-
-                Divider()
-
                 Toggle("Use Speaker Boost", isOn: $viewModel.elevenLabsUseSpeakerBoost)
-                    .font(.subheadline)
+                    .font(.caption)
             }
         }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
     }
 }
 

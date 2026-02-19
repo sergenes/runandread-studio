@@ -93,57 +93,122 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 
 ## Milestone 2: TTS Sampling & Estimation
 
-**Goal**: Allow users to configure TTS provider, generate samples, and see cost/time estimates.
+**Goal**: Allow users to use **built-in Apple TTS immediately (free, offline)** as the default provider, or configure premium cloud providers for higher quality. Enable sample generation and cost/time estimates.
 
 ### Tasks
+
+#### Local Provider Foundation
+- [ ] **Define `LocalProviderAdapter` protocol**:
+  - Protocol for offline/local TTS providers
+  - Operations: `synthesize()`, `fetchVoices()`, `isAvailable()`
+  - Settings: rate, pitch, volume adjustments
+  - Audio output to `.m4a` file format
+- [ ] **Implement Apple TTS Provider** (`AppleTTSProvider`):
+  - Use `AVSpeechSynthesizer` from AVFoundation
+  - Fetch system voices (filter to **enhanced/premium quality** only)
+  - Support rate adjustment (0.5x to 2.0x)
+  - Support pitch adjustment (-1.0 to 1.0)
+  - Support volume control (0.0 to 1.0)
+  - Synthesize to `.m4a` file using `AVAudioFile` or `write(_:toBufferCallback:)`
+  - **Handle segmentation**: Use SegmentationService for 3000-4000 char chunks
+  - Return audio file URL + duration (no cost/token metrics)
+- [ ] **Update ProviderManager**:
+  - Register Apple TTS as **default provider** (available immediately, no API key)
+  - Support both `LocalProviderAdapter` and `TTSProviderAdapter` protocols
+  - Provide `isLocal: Bool` property for provider differentiation
+  - Set Apple TTS as default in `defaultProviderId` preference
+
+#### Cloud Provider Foundation (Existing)
 - [ ] Implement Settings & Credentials Context:
-  - Provider configuration entity
-  - API key management (Keychain integration)
-- [ ] Build Provider Settings UI:
-  - Provider selection dropdown
-  - API key input + validation
-  - Test connection button
-- [ ] Implement **per-provider settings UI**:
-  - Voice selection dropdown (fetch from provider API)
-  - Speed/rate slider
-  - Format options
-  - Provider-specific advanced settings
-  - Test synthesis button
-- [ ] Implement first TTS provider adapter (e.g., OpenAI):
-  - synthesize() operation
-  - fetchVoices() operation
-  - Usage metrics capture
-- [ ] Add second TTS provider adapter (e.g., ElevenLabs)
-- [ ] Implement **Text Normalization Service** (inspired by reference project):
-  - Strip whitespace, normalize punctuation
-  - Handle out-of-dictionary words
-  - Quote normalization, hyphenation, reading rules
-  - Optional presets: "Narration-friendly", "Literal"
-- [ ] Build Sample Generation feature:
+  - Provider configuration entity ✅ (completed in M2 v1)
+  - API key management (Keychain integration) ✅
+- [ ] Implement first cloud TTS provider adapter (OpenAI) ✅:
+  - synthesize() operation ✅
+  - fetchVoices() operation ✅
+  - Usage metrics capture ✅
+- [ ] Add second cloud TTS provider adapter (ElevenLabs) ✅
+
+#### Provider Settings UI (Revised)
+- [ ] **Build dual-section Provider Settings UI**:
+  - **Free Provider Section**:
+    - Apple TTS (Built-in) - always visible, no API key needed
+    - Voice picker (enhanced voices only)
+    - Rate slider (0.5x to 2.0x with live value display)
+    - Pitch slider (-1.0 to 1.0 with live value display)
+    - Volume slider (0.0 to 1.0 with live value display)
+    - **Disclaimer**: "Enhanced voices may require first-time download"
+  - **Premium Providers Section** (collapsed by default):
+    - Provider selection: OpenAI, ElevenLabs
+    - API key input + validation + test button
+    - Voice selection (fetched from provider)
+    - Speed/rate slider
+    - Format options
+    - Provider-specific advanced settings
+- [ ] **Update `ProviderSettingsViewModel`**:
+  - Handle local vs cloud provider selection
+  - No API key management for local providers
+  - Show/hide cost-related settings based on provider type
+
+#### Sample Generation (Updated)
+- [ ] **Update Sample Generation feature**:
+  - User selects provider (local or cloud)
   - User selects excerpt location (start/chapter/manual)
   - User selects sample duration (30-60s)
-  - User chooses provider + voice + settings
-  - Generate sample audio
-  - Capture metrics: chars/tokens, duration, latency
-- [ ] Implement Sample Player UI:
-  - Play/pause controls
-  - Optional waveform visualization
-  - "Use these settings" CTA button
-- [ ] Implement Estimation Service:
-  - **Text reading time formula**: `totalSeconds = (characterCount × 0.08) / voiceRate`
-  - Audio duration prediction from sample speaking rate
-  - **Static cost estimation** (v1) based on provider pricing tables
-  - Wall-time prediction from throughput + concurrency
-- [ ] Display estimates in Book Detail view:
-  - Duration estimate (hh:mm)
-  - Cost estimate (static pricing)
-  - Time-to-complete estimate (range)
+  - User chooses voice + settings (based on provider type)
+  - **For local provider**: Generate immediately, no network delay
+  - **For cloud provider**: Generate via API, capture metrics
+  - Capture metrics: duration, latency (chars/tokens only for cloud)
+- [ ] **Implement Sample Player UI** ✅:
+  - Play/pause controls ✅
+  - Progress slider with seek ✅
+  - "Use these settings" CTA button ✅
+- [ ] Implement **Text Normalization Service** ✅ (from M0):
+  - Strip whitespace, normalize punctuation ✅
+  - Handle out-of-dictionary words ✅
+  - Quote normalization, hyphenation, reading rules ✅
+  - Optional presets: "Narration-friendly", "Literal" ✅
+
+#### Estimation (Updated)
+- [ ] **Update Estimation Service for local providers**:
+  - **Duration estimate**: Same formula `totalSeconds = (characterCount × 0.08) / voiceRate`
+  - **Cost estimate**: Return `nil` or `$0.00` for local providers (not displayed)
+  - **Processing time**: "Real-time synthesis" or estimate based on text length
+  - **No sample needed** for basic estimates with local provider
+- [ ] **Update Estimation Service for cloud providers** ✅:
+  - Text reading time formula ✅
+  - Audio duration prediction from sample speaking rate ✅
+  - Static cost estimation based on provider pricing ✅
+  - Wall-time prediction from throughput + concurrency ✅
+- [ ] **Display estimates in Book Detail view** (conditional):
+  - Duration estimate (hh:mm) - **always shown**
+  - Cost estimate - **only shown for cloud providers**
+  - Time-to-complete estimate - **shown differently for local vs cloud**
+  - **Local**: "Real-time processing" or "~X minutes"
+  - **Cloud**: Time range with concurrency estimate
+
+#### Integration & Testing
+- [ ] **Update SampleGenerationView**:
+  - Support local provider selection (no API key prompt)
+  - Adjust UI for local vs cloud provider context
+  - Show appropriate disclaimers (voice download for local)
+- [ ] **Update BookDetailView**:
+  - Show generation profile for both local and cloud providers
+  - Conditional estimate display (cost only for cloud)
+  - Highlight when using free local provider
+- [ ] **Test end-to-end**:
+  - Import book → Select Apple TTS → Generate sample → Play → Apply settings
+  - Import book → Configure OpenAI → Generate sample → See cost estimate
+  - Verify voice filtering (enhanced only)
+  - Verify .m4a file output for local provider
+  - Verify segmentation for long chapters (local provider)
 
 ### Deliverables
-- Provider configuration and API key management working
-- Sample generation and playback functional
-- Accurate cost and time estimates displayed
-- Multiple TTS providers supported
+- **Apple TTS (local) working as default provider** - free, offline, no setup
+- Provider configuration and API key management for premium providers ✅
+- Sample generation and playback for both local and cloud providers
+- Accurate duration/cost/time estimates (conditional display)
+- Dual-section Provider Settings UI (Free vs Premium)
+- Multiple TTS providers supported (1 local + 2 cloud minimum)
 
 ---
 

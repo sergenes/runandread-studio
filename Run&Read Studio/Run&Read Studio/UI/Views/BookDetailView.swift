@@ -14,64 +14,108 @@ struct BookDetailView: View {
     @State private var showingGenerationProgress = false
     @State private var showingJobSummary = false
     @State private var resumableJob: SynthesisJob?
+    @State private var expandedChapterId: ChapterId?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            // Header
-            headerView
+        mainContent
+            .sheet(isPresented: $showingSampleGeneration) {
+                sampleGenerationSheet
+            }
+            .sheet(isPresented: $showingProviderSettings) {
+                ProviderSettingsView()
+            }
+            .sheet(isPresented: $showingGenerationProgress) {
+                generationProgressSheet
+            }
+            .sheet(isPresented: $showingJobSummary) {
+                jobSummarySheet
+            }
+            .task {
+                await checkForResumableJob()
+            }
+    }
 
+    private var mainContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ttsToolbar
             Divider()
+            scrollContent
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.appSurface)
+    }
 
-            // TTS Configuration Section
-            ttsConfigurationSection
+    private var scrollContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                headerView
+                Divider()
+                voiceConfigSection
+                Divider()
+                chaptersSection
+            }
+            .padding(24)
+        }
+    }
 
-            Divider()
-
-            // Chapter list
+    private var chaptersSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text("Chapters")
                 .font(.headline)
 
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(book.chapters) { chapter in
-                        ChapterCard(chapter: chapter)
+            chaptersList
+        }
+    }
+
+    private var chaptersList: some View {
+        LazyVStack(spacing: 8) {
+            ForEach(book.chapters) { chapter in
+                makeChapterCard(for: chapter)
+            }
+        }
+    }
+
+    private func makeChapterCard(for chapter: Chapter) -> some View {
+        ChapterCard(
+            chapter: chapter,
+            isExpanded: expandedChapterId == chapter.id,
+            onTap: {
+                withAnimation {
+                    if expandedChapterId == chapter.id {
+                        expandedChapterId = nil
+                    } else {
+                        expandedChapterId = chapter.id
                     }
                 }
             }
+        )
+    }
 
-            Spacer()
+    private var sampleGenerationSheet: some View {
+        SampleGenerationView(book: book) { profile in
+            book.generationProfile = profile
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.appSurface)
-        .sheet(isPresented: $showingSampleGeneration) {
-            SampleGenerationView(book: book) { profile in
-                book.generationProfile = profile
+    }
+
+    @ViewBuilder
+    private var generationProgressSheet: some View {
+        if let profile = book.generationProfile {
+            GenerationProgressView(
+                book: book,
+                providerId: profile.providerId,
+                voiceId: profile.voiceId,
+                settings: profile.settings
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var jobSummarySheet: some View {
+        if let job = resumableJob {
+            JobSummaryView(book: book, job: job) {
+                showingJobSummary = false
+                showingGenerationProgress = true
             }
-        }
-        .sheet(isPresented: $showingProviderSettings) {
-            ProviderSettingsView()
-        }
-        .sheet(isPresented: $showingGenerationProgress) {
-            if let profile = book.generationProfile {
-                GenerationProgressView(
-                    book: book,
-                    providerId: profile.providerId,
-                    voiceId: profile.voiceId,
-                    settings: profile.settings
-                )
-            }
-        }
-        .sheet(isPresented: $showingJobSummary) {
-            if let job = resumableJob {
-                JobSummaryView(book: book, job: job) {
-                    showingJobSummary = false
-                    showingGenerationProgress = true
-                }
-            }
-        }
-        .task {
-            await checkForResumableJob()
         }
     }
 
@@ -131,11 +175,47 @@ struct BookDetailView: View {
         }
     }
 
-    // MARK: - TTS Configuration Section
+    // MARK: - TTS Toolbar
 
-    private var ttsConfigurationSection: some View {
+    private var ttsToolbar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "speaker.wave.2")
+                .foregroundColor(.accentColor)
+
+            if let profile = book.generationProfile {
+                Text("\(profile.providerId) • \(profile.voiceId)")
+                    .font(.subheadline)
+                    .foregroundColor(.appPrimary)
+
+                Spacer()
+
+                Button("Change") {
+                    showingSampleGeneration = true
+                }
+                .buttonStyle(.borderless)
+            } else {
+                Text("Setup voice")
+                    .font(.subheadline)
+                    .foregroundColor(.appPrimary.opacity(0.6))
+
+                Spacer()
+
+                Button("Configure") {
+                    showingSampleGeneration = true
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .background(Color.appSurface.opacity(0.5))
+    }
+
+    // MARK: - Book's Voice Config Section
+
+    private var voiceConfigSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Text-to-Speech Configuration")
+            Text("Book's Voice Config")
                 .font(.headline)
 
             if let profile = book.generationProfile {
@@ -353,36 +433,62 @@ private struct InfoLabel: View {
 
 private struct ChapterCard: View {
     let chapter: Chapter
+    let isExpanded: Bool
+    let onTap: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            // Order indicator
-            Text("\(chapter.order + 1)")
-                .font(.caption)
-                .fontWeight(.semibold)
-                .foregroundColor(.appPrimary.opacity(0.5))
-                .frame(width: 30)
+        VStack(spacing: 0) {
+            // Header (always visible)
+            Button(action: onTap) {
+                HStack(spacing: 12) {
+                    // Order indicator
+                    Text("\(chapter.order + 1)")
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundColor(.appPrimary.opacity(0.5))
+                        .frame(width: 30)
 
-            // Chapter info
-            VStack(alignment: .leading, spacing: 4) {
-                Text(chapter.title)
-                    .font(.body)
-                    .foregroundColor(.appPrimary)
+                    // Chapter info
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(chapter.title)
+                            .font(.body)
+                            .foregroundColor(.appPrimary)
 
-                Text("\(chapter.characterCount) characters")
-                    .font(.caption)
-                    .foregroundColor(.appPrimary.opacity(0.6))
+                        Text("\(chapter.characterCount) characters")
+                            .font(.caption)
+                            .foregroundColor(.appPrimary.opacity(0.6))
+                    }
+
+                    Spacer()
+
+                    // Expand/collapse indicator
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .foregroundColor(.appPrimary.opacity(0.5))
+                        .font(.caption)
+                }
+                .padding(12)
+                .background(Color.appSurface)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
 
-            Spacer()
+            // Expanded content (chapter text)
+            if isExpanded {
+                Divider()
+                    .padding(.horizontal, 12)
 
-            // Status indicator (placeholder for M3)
-            Image(systemName: "circle")
-                .foregroundColor(.gray)
-                .font(.caption)
+                ScrollView {
+                    Text(chapter.rawText)
+                        .font(.system(.body, design: .serif))
+                        .foregroundColor(.appPrimary.opacity(0.8))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                }
+                .frame(height: 200) // ~10 lines
+                .background(Color.appSurface.opacity(0.5))
+            }
         }
-        .padding(12)
-        .background(Color.appSurface)
         .cornerRadius(8)
         .overlay(
             RoundedRectangle(cornerRadius: 8)

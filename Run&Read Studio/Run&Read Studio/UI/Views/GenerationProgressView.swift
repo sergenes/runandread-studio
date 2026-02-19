@@ -221,93 +221,118 @@ struct GenerationProgressView: View {
     @ViewBuilder
     private var actionButtons: some View {
         HStack(spacing: 12) {
-            if viewModel.isGenerating {
-                // Pause button
-                ActionButton(
-                    title: "Pause",
-                    style: .secondary,
-                    action: {
-                        Task {
-                            await viewModel.pauseJob()
+            // Check job.status first as it's the source of truth
+            if let job = viewModel.job {
+                switch job.status {
+                case .running:
+                    // Pause button
+                    ActionButton(
+                        title: "Pause",
+                        style: .secondary,
+                        action: {
+                            Task {
+                                await viewModel.pauseJob()
+                            }
                         }
-                    }
-                )
-                .frame(width: 100)
+                    )
+                    .frame(width: 100)
 
-                // Cancel button
-                ActionButton(
-                    title: "Cancel",
-                    style: .destructive,
-                    action: {
-                        Task {
-                            await viewModel.cancelJob()
+                    // Cancel button
+                    ActionButton(
+                        title: "Cancel",
+                        style: .destructive,
+                        action: {
+                            Task {
+                                await viewModel.cancelJob()
+                                dismiss()
+                            }
+                        }
+                    )
+                    .frame(width: 100)
+
+                case .paused:
+                    // Close button (save and dismiss)
+                    ActionButton(
+                        title: "Close",
+                        style: .secondary,
+                        action: {
                             dismiss()
                         }
-                    }
-                )
-                .frame(width: 100)
+                    )
+                    .frame(width: 100)
 
-            } else if viewModel.isPaused {
-                // Close button (save and dismiss)
-                ActionButton(
-                    title: "Close",
-                    style: .secondary,
-                    action: {
-                        dismiss()
-                    }
-                )
-                .frame(width: 100)
-
-                // Resume button
-                ActionButton(
-                    title: "Resume",
-                    style: .primary,
-                    action: {
-                        Task {
-                            await viewModel.resumeJob()
+                    // Resume button
+                    ActionButton(
+                        title: "Resume",
+                        style: .primary,
+                        action: {
+                            Task {
+                                await viewModel.resumeJob()
+                            }
                         }
-                    }
-                )
-                .frame(width: 100)
+                    )
+                    .frame(width: 100)
 
-                // Cancel button
-                ActionButton(
-                    title: "Cancel",
-                    style: .destructive,
-                    action: {
-                        Task {
-                            await viewModel.cancelJob()
+                    // Cancel button
+                    ActionButton(
+                        title: "Cancel",
+                        style: .destructive,
+                        action: {
+                            Task {
+                                await viewModel.cancelJob()
+                                dismiss()
+                            }
+                        }
+                    )
+                    .frame(width: 100)
+
+                case .completed:
+                    // Done button
+                    ActionButton(
+                        title: "Done",
+                        style: .primary,
+                        action: {
                             dismiss()
                         }
-                    }
-                )
-                .frame(width: 100)
+                    )
+                    .frame(width: 100)
 
-            } else if let job = viewModel.job, job.status == .completed {
-                // Done button
-                ActionButton(
-                    title: "Done",
-                    style: .primary,
-                    action: {
-                        dismiss()
-                    }
-                )
-                .frame(width: 100)
-
-            } else if let job = viewModel.job, job.status == .failed {
-                // Retry button
-                ActionButton(
-                    title: "Retry",
-                    style: .primary,
-                    action: {
-                        Task {
-                            await viewModel.resumeJob()
+                case .failed:
+                    // Retry button
+                    ActionButton(
+                        title: "Retry",
+                        style: .primary,
+                        action: {
+                            Task {
+                                await viewModel.resumeJob()
+                            }
                         }
-                    }
-                )
-                .frame(width: 100)
+                    )
+                    .frame(width: 100)
 
-                // Close button
+                    // Close button
+                    ActionButton(
+                        title: "Close",
+                        style: .secondary,
+                        action: {
+                            dismiss()
+                        }
+                    )
+                    .frame(width: 100)
+
+                case .draft, .ready, .canceled:
+                    // Close button for other states
+                    ActionButton(
+                        title: "Close",
+                        style: .secondary,
+                        action: {
+                            dismiss()
+                        }
+                    )
+                    .frame(width: 100)
+                }
+            } else {
+                // No job - show close button
                 ActionButton(
                     title: "Close",
                     style: .secondary,

@@ -262,6 +262,12 @@ class GenerationProgressViewModel: ObservableObject {
             return
         }
 
+        // Don't override manual state if we're already paused
+        // This prevents flickering when job updates come through
+        if isPaused && job.status == .paused {
+            return
+        }
+
         switch job.status {
         case .running:
             isGenerating = true

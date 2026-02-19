@@ -52,7 +52,7 @@ struct BookDetailView: View {
         .sheet(isPresented: $showingProviderSettings) {
             ProviderSettingsView()
         }
-        .fullScreenCover(isPresented: $showingGenerationProgress) {
+        .sheet(isPresented: $showingGenerationProgress) {
             if let profile = book.generationProfile {
                 GenerationProgressView(
                     book: book,

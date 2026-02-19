@@ -11,6 +11,9 @@ struct BookDetailView: View {
     @Binding var book: Book
     @State private var showingSampleGeneration = false
     @State private var showingProviderSettings = false
+    @State private var showingGenerationProgress = false
+    @State private var showingJobSummary = false
+    @State private var resumableJob: SynthesisJob?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -48,6 +51,27 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $showingProviderSettings) {
             ProviderSettingsView()
+        }
+        .fullScreenCover(isPresented: $showingGenerationProgress) {
+            if let profile = book.generationProfile {
+                GenerationProgressView(
+                    book: book,
+                    providerId: profile.providerId,
+                    voiceId: profile.voiceId,
+                    settings: profile.settings
+                )
+            }
+        }
+        .sheet(isPresented: $showingJobSummary) {
+            if let job = resumableJob {
+                JobSummaryView(book: book, job: job) {
+                    showingJobSummary = false
+                    showingGenerationProgress = true
+                }
+            }
+        }
+        .task {
+            await checkForResumableJob()
         }
     }
 
@@ -150,6 +174,12 @@ struct BookDetailView: View {
             if let estimates = calculateEstimates(for: profile) {
                 estimatesView(estimates: estimates)
             }
+
+            // Generate button
+            ActionButton(title: "Generate Audiobook", style: .primary) {
+                showingGenerationProgress = true
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -224,6 +254,22 @@ struct BookDetailView: View {
             cost: cost,
             wallTime: nil
         )
+    }
+
+    // MARK: - Job Management
+
+    private func checkForResumableJob() async {
+        let repository = SynthesisJobRepository.shared
+
+        do {
+            let resumableJobs = try repository.getResumableJobs(for: book.id)
+            if let job = resumableJobs.first {
+                resumableJob = job
+                showingJobSummary = true
+            }
+        } catch {
+            // Silently fail - no resumable job found
+        }
     }
 }
 

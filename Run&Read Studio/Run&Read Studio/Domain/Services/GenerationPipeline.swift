@@ -91,7 +91,7 @@ class GenerationPipeline: ObservableObject {
 
         for chapter in book.chapters {
             // Normalize text
-            let normalizedText = normalizationService.normalize(chapter.normalizedText ?? chapter.rawText)
+            let normalizedText = normalizationService.normalize(chapter.normalizedText ?? chapter.rawText, preset: .narrationFriendly)
 
             // Determine max length based on provider
             let maxLength: Int
@@ -270,7 +270,7 @@ class GenerationPipeline: ObservableObject {
         activeTasks.removeAll()
 
         // Check if job is complete
-        if resumptionPolicy.isJobComplete(job) {
+        if resumptionPolicy.isJobComplete(job: job) {
             job.status = .completed
             logger.info("Job completed successfully")
         } else {

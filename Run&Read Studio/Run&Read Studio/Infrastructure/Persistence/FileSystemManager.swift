@@ -41,7 +41,7 @@ class FileSystemManager {
         try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         
         // Create subdirectories
-        try fileManager.createDirectory(at: dir.appendingPathComponent("chapters", isDirectory: true), withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: dir.appendingPathComponent("pages", isDirectory: true), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: dir.appendingPathComponent("audio", isDirectory: true), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: dir.appendingPathComponent("merged", isDirectory: true), withIntermediateDirectories: true)
         
@@ -69,10 +69,10 @@ class FileSystemManager {
         bookDirectory(for: bookId).appendingPathComponent("tts-config.json")
     }
     
-    func chapterPath(for bookId: BookId, chapterId: ChapterId) -> URL {
+    func pagePath(for bookId: BookId, pageId: PageId) -> URL {
         bookDirectory(for: bookId)
-            .appendingPathComponent("chapters", isDirectory: true)
-            .appendingPathComponent("chapter-\(chapterId.value.uuidString).txt")
+            .appendingPathComponent("pages", isDirectory: true)
+            .appendingPathComponent("page-\(pageId.value.uuidString).txt")
     }
     
     func audioSegmentPath(for bookId: BookId, segmentId: UUID) -> URL {
@@ -94,13 +94,9 @@ class FileSystemManager {
         return tempDir.appendingPathComponent("segment-\(segmentId.uuidString).m4a")
     }
     
-    func mergedAudioPath(for bookId: BookId, chapterId: ChapterId? = nil) -> URL {
+    func mergedAudioPath(for bookId: BookId) -> URL {
         let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
-        if let chapterId = chapterId {
-            return mergedDir.appendingPathComponent("chapter-\(chapterId.value.uuidString).mp3")
-        } else {
-            return mergedDir.appendingPathComponent("audiobook.mp3")
-        }
+        return mergedDir.appendingPathComponent("audiobook.mp3")
     }
     
     func timestampsPath(for bookId: BookId) -> URL {

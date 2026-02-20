@@ -85,13 +85,13 @@ class GenerationPipeline: ObservableObject {
             throw GenerationError.providerNotFound
         }
 
-        // Build segments from chapters
+        // Build segments from pages (starting from the configured page)
         var allSegments: [SynthesisSegment] = []
         let jobId = UUID()
 
-        for chapter in book.chapters {
+        for page in book.pagesToGenerate {
             // Normalize text
-            let normalizedText = normalizationService.normalize(chapter.normalizedText ?? chapter.rawText, preset: .narrationFriendly)
+            let normalizedText = normalizationService.normalize(page.normalizedText ?? page.text, preset: .narrationFriendly)
 
             // Determine max length based on provider
             let maxLength: Int
@@ -110,7 +110,7 @@ class GenerationPipeline: ObservableObject {
             for text in textSegments {
                 let segment = SynthesisSegment(
                     jobId: jobId,
-                    chapterId: chapter.id,
+                    pageNumber: page.pageNumber,
                     order: allSegments.count,
                     text: text
                 )
@@ -118,7 +118,7 @@ class GenerationPipeline: ObservableObject {
             }
         }
 
-        logger.info("Created \(allSegments.count) segments for synthesis")
+        logger.info("Created \(allSegments.count) segments from \(book.pages.count) pages")
 
         // Create job
         let job = SynthesisJob(

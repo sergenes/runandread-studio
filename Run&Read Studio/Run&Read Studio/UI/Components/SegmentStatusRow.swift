@@ -133,7 +133,7 @@ struct SegmentStatusRow: View {
     SegmentStatusRow(
         segment: SynthesisSegment(
             jobId: UUID(),
-            chapterId: ChapterId(),
+            pageNumber: 1,
             order: 0,
             text: "This is a sample text segment for testing the UI."
         ),
@@ -149,7 +149,7 @@ struct SegmentStatusRow: View {
         segment: {
             var seg = SynthesisSegment(
                 jobId: UUID(),
-                chapterId: ChapterId(),
+                pageNumber: 2,
                 order: 1,
                 text: "Another sample text segment that is currently being synthesized."
             )
@@ -168,7 +168,7 @@ struct SegmentStatusRow: View {
         segment: {
             var seg = SynthesisSegment(
                 jobId: UUID(),
-                chapterId: ChapterId(),
+                pageNumber: 3,
                 order: 2,
                 text: "This segment has been completed successfully."
             )
@@ -187,7 +187,7 @@ struct SegmentStatusRow: View {
         segment: {
             var seg = SynthesisSegment(
                 jobId: UUID(),
-                chapterId: ChapterId(),
+                pageNumber: 4,
                 order: 3,
                 text: "This segment failed during synthesis and needs attention."
             )
@@ -208,7 +208,7 @@ struct SegmentStatusRow: View {
         segment: {
             var seg = SynthesisSegment(
                 jobId: UUID(),
-                chapterId: ChapterId(),
+                pageNumber: 5,
                 order: 4,
                 text: "Testing dark mode appearance."
             )

@@ -101,7 +101,6 @@ enum MockData {
         format: .pdf,
         title: "Sample Book Title",
         author: "Sample Author",
-        fullText: String(repeating: "This is sample text for our imported document. ", count: 100),
-        startingCharacterIndex: nil
+        fullText: String(repeating: "This is sample text for our imported document. ", count: 100)
     )
 }

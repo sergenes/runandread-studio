@@ -14,7 +14,6 @@ struct ImportedDocument: Identifiable {
     var title: String
     var author: String?
     var fullText: String // The complete text to be paginated
-    var startingCharacterIndex: Int? // Character index to start from
 
     enum DocumentFormat {
         case txt
@@ -28,14 +27,10 @@ extension ImportedDocument {
     func toBook() -> Book {
         let bookId = BookId()
 
-        // Get the text starting from the specified index
-        let startIndex = startingCharacterIndex ?? 0
-        let textToProcess = String(fullText.dropFirst(startIndex))
-
         // Use pagination service to split into pages
         let paginationService = DefaultPaginationService()
         let pages = paginationService.paginate(
-            text: textToProcess,
+            text: fullText,
             bookId: bookId,
             charsPerPage: 2000
         )

@@ -3,6 +3,7 @@
 //  Run&Read Studio
 //
 //  Parser for PDF files using PDFKit
+//  Each PDF page becomes one app page (matches iOS approach)
 //
 
 import Foundation
@@ -46,28 +47,31 @@ class PDFParser: DocumentParser {
             ?? url.deletingPathExtension().lastPathComponent
         let author = pdfDocument.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String
 
-        // Extract text from all pages
-        var fullText = ""
+        // Extract text from all PDF pages - each PDF page = one app page (iOS approach)
+        var pageTexts: [String] = []
         for pageIndex in 0..<pageCount {
             if let page = pdfDocument.page(at: pageIndex),
-               let pageText = page.string {
-                fullText += pageText + "\n\n"
+               let pageText = page.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !pageText.isEmpty {
+                pageTexts.append(pageText)
             }
         }
 
-        guard !fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard !pageTexts.isEmpty else {
             throw ParsingError.emptyDocument
         }
 
-        logger.info("Parsed PDF file: \(pageCount) pages, \(fullText.count) characters")
+        // Join with special delimiter for PaginationService (like EPUB)
+        let fullText = "###PREPAGINATED###\n" + pageTexts.joined(separator: "\n###PAGE###\n")
+
+        logger.info("Parsed PDF: \(pageTexts.count) pages extracted")
 
         return ImportedDocument(
             sourceURL: url,
             format: .pdf,
             title: title,
             author: author,
-            fullText: fullText,
-            startingCharacterIndex: nil
+            fullText: fullText
         )
     }
 }

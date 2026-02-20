@@ -44,9 +44,9 @@ class BookImportService {
         let book = document.toBook()
         try bookRepository.save(book)
 
-        // Save chapter text files
-        for chapter in book.chapters {
-            try bookRepository.saveChapterText(chapter, bookId: book.id)
+        // Save page text files
+        for page in book.pages {
+            try bookRepository.savePageText(page, bookId: book.id)
         }
 
         logger.info("Book saved successfully: \(book.id.value.uuidString)")

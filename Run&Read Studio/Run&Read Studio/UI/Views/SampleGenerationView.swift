@@ -185,9 +185,9 @@ struct SampleGenerationView: View {
                 Picker("Location", selection: $viewModel.selectedExcerptLocation) {
                     Text("Start of Book").tag(ExcerptLocation.bookStart)
 
-                    ForEach(viewModel.book.chapters.indices, id: \.self) { index in
-                        Text("Chapter \(index + 1): \(viewModel.book.chapters[index].title)")
-                            .tag(ExcerptLocation.chapter(index))
+                    ForEach(viewModel.book.pages.indices, id: \.self) { index in
+                        Text("Page \(index + 1)")
+                            .tag(ExcerptLocation.page(index))
                     }
                 }
                 .pickerStyle(.menu)

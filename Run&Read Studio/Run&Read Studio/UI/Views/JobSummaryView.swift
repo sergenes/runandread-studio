@@ -236,14 +236,7 @@ struct JobSummaryView: View {
 
 #Preview("Paused Job") {
     JobSummaryView(
-        book: Book(
-            id: BookId(),
-            title: "Sample Book",
-            author: "Author Name",
-            importedAt: Date(),
-            sourceFilePath: "/path/to/book.txt",
-            chapters: []
-        ),
+        book: MockData.sampleBook1,
         job: {
             var job = SynthesisJob(
                 id: UUID(),
@@ -263,7 +256,7 @@ struct JobSummaryView: View {
             for i in 0..<20 {
                 var segment = SynthesisSegment(
                     jobId: job.id,
-                    chapterId: ChapterId(),
+                    pageNumber: i + 1,
                     order: i,
                     text: "Sample segment text"
                 )
@@ -284,14 +277,7 @@ struct JobSummaryView: View {
 
 #Preview("Failed Job") {
     JobSummaryView(
-        book: Book(
-            id: BookId(),
-            title: "Sample Book with Long Title for Testing",
-            author: "Author Name",
-            importedAt: Date(),
-            sourceFilePath: "/path/to/book.pdf",
-            chapters: []
-        ),
+        book: MockData.sampleBook2,
         job: {
             var job = SynthesisJob(
                 id: UUID(),
@@ -310,7 +296,7 @@ struct JobSummaryView: View {
             for i in 0..<30 {
                 var segment = SynthesisSegment(
                     jobId: job.id,
-                    chapterId: ChapterId(),
+                    pageNumber: i + 1,
                     order: i,
                     text: "Sample segment text"
                 )
@@ -332,14 +318,7 @@ struct JobSummaryView: View {
 
 #Preview("Dark Mode") {
     JobSummaryView(
-        book: Book(
-            id: BookId(),
-            title: "Sample Book",
-            author: "Author Name",
-            importedAt: Date(),
-            sourceFilePath: "/path/to/book.epub",
-            chapters: []
-        ),
+        book: MockData.sampleBook1,
         job: {
             var job = SynthesisJob(
                 id: UUID(),
@@ -358,7 +337,7 @@ struct JobSummaryView: View {
             for i in 0..<15 {
                 var segment = SynthesisSegment(
                     jobId: job.id,
-                    chapterId: ChapterId(),
+                    pageNumber: i + 1,
                     order: i,
                     text: "Sample segment text"
                 )

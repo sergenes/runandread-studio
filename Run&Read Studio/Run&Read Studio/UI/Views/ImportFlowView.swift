@@ -11,14 +11,8 @@ struct ImportFlowView: View {
     @ObservedObject var viewModel: ImportViewModel
     let onComplete: (Book) -> Void
 
-    @State private var currentStep: ImportStep = .metadata
     @State private var editedTitle: String = ""
     @State private var editedAuthor: String = ""
-
-    enum ImportStep {
-        case metadata
-        case startingPoint
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,17 +22,9 @@ struct ImportFlowView: View {
             Divider()
 
             // Content
-            Group {
-                switch currentStep {
-                case .metadata:
-                    metadataStepView
-                case .startingPoint:
-                    startingPointStepView
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            metadataStepView
         }
-        .frame(width: 600, height: 500)
+        .frame(width: 600, height: 400)
         .onAppear {
             if let document = viewModel.importedDocument {
                 editedTitle = document.title
@@ -78,7 +64,7 @@ struct ImportFlowView: View {
                 if let document = viewModel.importedDocument {
                     HStack(spacing: 8) {
                         Image(systemName: "doc.text")
-                        Text("\(document.chapters.count) chapter(s)")
+                        Text("\(document.fullText.count) characters")
                     }
                     .font(.caption)
                     .foregroundColor(.primary.opacity(0.6))
@@ -94,61 +80,12 @@ struct ImportFlowView: View {
             Spacer()
 
             HStack(spacing: 12) {
-                if viewModel.importedDocument?.format != .txt {
-                    ActionButton(title: "Next", style: .primary) {
-                        saveMetadataAndContinue()
-                    }
-                } else {
-                    ActionButton(title: "Import", style: .primary) {
-                        saveMetadataAndImport()
-                    }
-                }
-            }
-        }
-        .padding(24)
-    }
-
-    private var startingPointStepView: some View {
-        VStack(spacing: 20) {
-            Text("Select Starting Point")
-                .font(.headline)
-
-            Text("Choose the first chapter to include in your audiobook. This lets you skip front matter like the table of contents, copyright page, etc.")
-                .font(.caption)
-                .foregroundColor(.primary.opacity(0.7))
-                .multilineTextAlignment(.center)
-
-            if let document = viewModel.importedDocument {
-                StartingPointPickerView(
-                    document: document,
-                    selectedIndex: document.startingPageIndex ?? 0,
-                    onSelect: { index in
-                        viewModel.updateStartingPoint(index)
-                    }
-                )
-            }
-
-            Spacer()
-
-            HStack(spacing: 12) {
-                ActionButton(title: "Back", style: .secondary) {
-                    currentStep = .metadata
-                }
-
                 ActionButton(title: "Import", style: .primary) {
-                    viewModel.saveBook(onComplete: onComplete)
+                    saveMetadataAndImport()
                 }
             }
         }
         .padding(24)
-    }
-
-    private func saveMetadataAndContinue() {
-        viewModel.updateMetadata(
-            title: editedTitle.isEmpty ? viewModel.importedDocument?.title ?? "Untitled" : editedTitle,
-            author: editedAuthor.isEmpty ? nil : editedAuthor
-        )
-        currentStep = .startingPoint
     }
 
     private func saveMetadataAndImport() {

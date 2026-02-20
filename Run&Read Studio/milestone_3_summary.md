@@ -50,7 +50,8 @@ graph TD
 **Purpose**: Core orchestrator for the entire audiobook generation workflow
 
 **Key Features**:
-- ✅ **Job Creation**: Segments chapters into TTS-friendly chunks
+- ✅ **Job Creation**: Segments pages into TTS-friendly chunks
+- ✅ **Starting Page Support**: Generates only from user-selected starting page
 - ✅ **Concurrent Execution**: Processes multiple segments in parallel
 - ✅ **Pause/Resume**: Cleanly stops and continues generation
 - ✅ **Cancel Support**: Terminates generation gracefully
@@ -75,6 +76,19 @@ graph TD
   - **Cloud providers**: 3 (configurable)
 - Task cancellation support for pause/cancel operations
 
+**Page-Based Architecture** (iOS-Compatible):
+1. **EPUB**: Each paragraph from book = one page (using EPUBKit + SwiftSoup)
+   - Respects spine order (correct reading order)
+   - Filters front/back matter automatically (copyright, TOC, etc.)
+   - Extracts text from `<p>`, `<h1-h6>`, `<pre>` tags
+2. **PDF**: Each PDF page = one app page (using PDFKit)
+   - Direct 1:1 mapping for easy reference
+   - Maintains original document structure
+3. **TXT**: Paragraph-based pagination (~2000 chars guideline)
+   - Smart grouping of paragraphs
+4. User selects starting page in BookDetailView (default: Page 1)
+5. Only pages from startingPageNumber onward are included in job
+
 **Segmentation Strategy**:
 1. Normalize text using TextNormalizationService
 2. Determine max length based on provider capabilities
@@ -82,7 +96,7 @@ graph TD
    - OpenAI: 4096 chars
    - ElevenLabs: 5000 chars
 3. Split at sentence/paragraph boundaries
-4. Create SynthesisSegment entities with deterministic order
+4. Create SynthesisSegment entities with deterministic order and page tracking
 
 **Error Handling**:
 - Segment failures don't kill the entire job
@@ -309,20 +323,30 @@ func skipSegment(_ segmentId: UUID) async
 **File**: `UI/Views/BookDetailView.swift` (updated)
 
 **New Features**:
+- ✅ **Starting Page Selector**: Dropdown to choose which page to start generation from
+- ✅ **Pages List**: Shows all pages with expandable content preview
 - ✅ "Generate Audiobook" button (after TTS configuration)
 - ✅ Auto-check for resumable jobs on view load
 - ✅ JobSummaryView sheet integration
 - ✅ GenerationProgressView full-screen cover
-- ✅ Seamless flow: Configure → Generate → Track Progress → Done
+- ✅ Seamless flow: Configure → Select Starting Page → Generate → Track Progress → Done
+
+**Starting Page Feature**:
+- Dropdown menu in pages section: "Start from: [Page X ▼]"
+- Allows skipping front matter (copyright, TOC, etc.)
+- Default: Page 1 (generate entire book)
+- Persisted immediately to disk on change
+- GenerationPipeline respects this setting
 
 **Flow**:
 1. User configures TTS settings (M2)
-2. User sees estimates and "Generate Audiobook" button
-3. User clicks generate
-4. Full-screen GenerationProgressView appears
-5. User can pause/cancel
-6. On completion, modal dismisses
-7. On next view, resumable job detected → JobSummaryView shown
+2. User optionally selects starting page (e.g., Page 5 to skip front matter)
+3. User sees estimates and "Generate Audiobook" button
+4. User clicks generate
+5. Full-screen GenerationProgressView appears
+6. User can pause/cancel
+7. On completion, modal dismisses
+8. On next view, resumable job detected → JobSummaryView shown
 
 ---
 
@@ -359,19 +383,35 @@ func audioSegmentPath(for jobId: UUID, segmentId: UUID) -> URL
 
 ## User Workflows
 
+### Import Workflow (Simplified)
+
+1. User clicks "Import Book" and selects PDF/EPUB/TXT file
+2. ImportFlowView shows single-step dialog:
+   - Title field (pre-filled from file metadata)
+   - Author field (optional)
+   - Character count display
+3. User clicks **"Import"** button
+4. Book imported with all pages (front matter included)
+5. User can select starting page later in BookDetailView
+
+**Key Change**: Removed 2-step import flow with starting point picker. Import is now single-step. Starting page selection happens later in book detail view.
+
+---
+
 ### First-Time Generation (Happy Path)
 
 1. User opens BookDetailView for imported book
 2. User clicks "Generate Sample" and configures TTS
-3. User sees estimates: "2h 15m • Free" (Apple TTS)
-4. User clicks **"Generate Audiobook"** button
-5. Full-screen GenerationProgressView appears
-6. Progress bar shows: "Processing segment 1 of 45"
-7. Segments list updates in real-time (green checkmarks appear)
-8. Stats show: "Remaining: 1h 25m • 320 chars/sec"
-9. Generation completes successfully
-10. Modal dismisses with "Done" button
-11. ✅ Audiobook ready (M4: playback)
+3. User optionally selects starting page (e.g., "Start from: Page 5" to skip front matter)
+4. User sees estimates: "2h 15m • Free" (Apple TTS)
+5. User clicks **"Generate Audiobook"** button
+6. Full-screen GenerationProgressView appears
+7. Progress bar shows: "Processing segment 1 of 45"
+8. Segments list updates in real-time (green checkmarks appear)
+9. Stats show: "Remaining: 1h 25m • 320 chars/sec"
+10. Generation completes successfully
+11. Modal dismisses with "Done" button
+12. ✅ Audiobook ready (M4: playback)
 
 **Duration**: ~2 hours for typical book (Apple TTS)
 
@@ -594,32 +634,51 @@ func recommendedConcurrency(for providerId: String) -> Int {
 ```
 Run&Read Studio/
 ├── Domain/
+│   ├── Entities/
+│   │   ├── Page.swift ⭐ NEW (replaced Chapter)
+│   │   ├── PageId.swift ⭐ NEW (replaced ChapterId)
+│   │   ├── Book.swift (updated - pages + startingPageNumber)
+│   │   └── ImportedDocument.swift (updated - fullText instead of chapters)
 │   └── Services/
 │       ├── GenerationPipeline.swift ⭐ NEW
+│       ├── PaginationService.swift ⭐ NEW (pre-paginated support)
 │       ├── SegmentationService.swift (from M0)
 │       ├── TextNormalizationService.swift (from M0)
 │       ├── ResumptionPolicy.swift (from M0)
 │       └── EstimationService.swift (from M0)
 ├── Infrastructure/
+│   ├── Parsers/
+│   │   ├── EPUBParser.swift (updated - EPUBKit + SwiftSoup)
+│   │   ├── PDFParser.swift (updated - PDFKit page-by-page)
+│   │   └── TXTParser.swift (paragraph-based)
 │   └── Persistence/
 │       ├── SynthesisJobRepository.swift ⭐ NEW
-│       └── FileSystemManager.swift (updated)
+│       ├── BookRepository.swift (updated - page storage)
+│       └── FileSystemManager.swift (updated - pages directory)
 │   └── Preferences/
 │       └── PreferencesManager.swift (updated)
 ├── UI/
 │   ├── ViewModels/
-│   │   └── GenerationProgressViewModel.swift ⭐ NEW
+│   │   ├── GenerationProgressViewModel.swift ⭐ NEW
+│   │   └── ImportViewModel.swift (updated - simplified)
 │   ├── Views/
 │   │   ├── GenerationProgressView.swift ⭐ NEW
 │   │   ├── JobSummaryView.swift ⭐ NEW
-│   │   └── BookDetailView.swift (updated)
+│   │   ├── BookDetailView.swift (updated - starting page selector)
+│   │   ├── ImportFlowView.swift (updated - single-step flow)
+│   │   └── StartingPointPickerView.swift (simplified)
 │   └── Components/
 │       └── SegmentStatusRow.swift ⭐ NEW
 ```
 
-**New Files**: 6
-**Updated Files**: 3
-**Total Lines Added**: ~1,800
+**Dependencies Added**:
+- EPUBKit (via SPM)
+- SwiftSoup (via SPM)
+
+**New Files**: 9
+**Updated Files**: 13
+**Removed Files**: 2 (Chapter.swift, ChapterId.swift)
+**Total Lines Added**: ~2,400
 
 ---
 
@@ -811,9 +870,11 @@ The foundation is now in place for:
 
 ## Statistics
 
-- **New files created**: 6
-- **Files updated**: 3
-- **Total lines of code**: ~1,800
+- **New files created**: 9
+- **Files updated**: 13
+- **Files removed**: 2 (Chapter.swift, ChapterId.swift)
+- **Dependencies added**: 2 (EPUBKit, SwiftSoup)
+- **Total lines of code**: ~2,400
 - **Compilation errors**: 0
 - **Compilation warnings**: 0
 - **Build time**: ~45 seconds (clean build)
@@ -824,15 +885,21 @@ The foundation is now in place for:
 
 Milestone 3 successfully delivered:
 
-1. ✅ **Resumable audiobook generation** with pause/resume/cancel
-2. ✅ **Real-time progress tracking** with throughput and time estimates
-3. ✅ **Segment-level visibility** with status colors and error messages
-4. ✅ **Robust error handling** with manual retry/skip options
-5. ✅ **Intelligent concurrency** (serial for local, parallel for cloud)
-6. ✅ **Auto-resume prompt** for paused/failed jobs
-7. ✅ **Apple-style UI** with full-screen blocking modal
-8. ✅ **Complete persistence** with auto-save and job recovery
+1. ✅ **Page-based architecture** replacing chapter abstraction
+2. ✅ **iOS-compatible parsing** using EPUBKit + SwiftSoup for EPUB, PDFKit for PDF
+3. ✅ **Natural pagination**: EPUB paragraphs → pages, PDF pages → app pages
+4. ✅ **Automatic front matter filtering** for EPUB files
+5. ✅ **Simplified import flow** (single-step, no starting point picker)
+6. ✅ **Starting page selector** in BookDetailView (skip front matter after import)
+7. ✅ **Resumable audiobook generation** with pause/resume/cancel
+8. ✅ **Real-time progress tracking** with throughput and time estimates
+9. ✅ **Segment-level visibility** with status colors and error messages
+10. ✅ **Robust error handling** with manual retry/skip options
+11. ✅ **Intelligent concurrency** (serial for local, parallel for cloud)
+12. ✅ **Auto-resume prompt** for paused/failed jobs
+13. ✅ **Apple-style UI** with full-screen blocking modal
+14. ✅ **Complete persistence** with auto-save and job recovery
 
-The app now offers a complete audiobook generation pipeline from import to audio files, with professional-grade resumability and error recovery.
+The app now offers a complete audiobook generation pipeline from import to audio files, with professional-grade resumability and error recovery. The page-based architecture matches the iOS app's behavior, providing natural pagination that respects book structure for EPUB files and maintains 1:1 page mapping for PDF files.
 
 **Status**: Ready for M4 implementation (Playback & Export).

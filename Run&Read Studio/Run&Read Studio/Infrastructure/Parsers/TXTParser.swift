@@ -49,8 +49,7 @@ class TXTParser: DocumentParser {
             format: .txt,
             title: title,
             author: nil,
-            fullText: content,
-            startingCharacterIndex: nil
+            fullText: content
         )
     }
 }

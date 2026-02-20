@@ -33,14 +33,10 @@ class SampleGenerationViewModel: ObservableObject {
     @Published var estimatedCost: Decimal?
     @Published var estimatedWallTime: ClosedRange<TimeInterval>?
 
-    init(
-        book: Book,
-        sampleService: SampleGenerationService = SampleGenerationService(),
-        estimationService: EstimationService = DefaultEstimationService()
-    ) {
+    init(book: Book) {
         self.book = book
-        self.sampleService = sampleService
-        self.estimationService = estimationService
+        self.sampleService = SampleGenerationService()
+        self.estimationService = DefaultEstimationService()
     }
 
     // MARK: - Sample Generation

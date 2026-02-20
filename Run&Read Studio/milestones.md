@@ -316,6 +316,162 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 
 ---
 
+## Milestone 3.5: UI/UX Polish & Resume Fix
+
+**Goal**: Fine-tune UI/UX for better user feedback and fix pause/resume functionality after app restart.
+
+### Tasks
+
+#### Feature 1: Audio Generation Indicators
+
+**1.1 Book-Level Indicators (Library View)**
+- [ ] Add audio generation status calculation to `Book` entity:
+  - Compute progress percentage based on completed segments vs total segments
+  - Track status: `noAudio`, `inProgress`, `completed`
+- [ ] Update `BookCard` component:
+  - Replace simple status indicator with badge showing progress percentage
+  - Display "X% Generated" badge with progress color (orange for in-progress, green for complete)
+  - Show partial progress indicator below book info
+- [ ] Implement `BookAudioStatus` service:
+  - Query `SynthesisJobRepository` to get latest job for book
+  - Calculate completion percentage from job segments
+  - Cache status to avoid repeated file system queries
+
+**1.2 Page-Level Indicators (Book Detail View)**
+- [ ] Update `Page` entity:
+  - Implement `hasGeneratedAudio` property by checking segments
+  - Add `audioSegmentIds` property to track which segments belong to page
+- [ ] Create `PageAudioStatus` service:
+  - Query segments for a specific page number
+  - Return list of segments with their status and audio file paths
+- [ ] Update `PageCard` component:
+  - Add checkmark icon for pages with completed audio
+  - Show segment count indicator (e.g., "3 segments")
+  - When expanded, display horizontal segment list with playback controls
+
+**1.3 Page Playback Controls**
+- [ ] Create `PagePlaybackViewModel`:
+  - Load audio segments for selected page
+  - Play segments sequentially or individually
+  - Track current playback position
+  - Provide play/pause/stop controls
+- [ ] Create `SegmentPlaybackControl` component:
+  - Horizontal list of segment buttons (Segment 1, 2, 3...)
+  - Play button for each segment
+  - Progress indicator for currently playing segment
+  - Visual highlight for active segment
+- [ ] Integrate into `PageCard`:
+  - Show playback controls only when page is expanded
+  - Display "Play All" button to play all segments sequentially
+  - Individual segment buttons for granular playback
+
+#### Feature 2: Resume Functionality Fix
+
+**2.1 Investigation & Root Cause Analysis**
+- [x] Review `GenerationPipeline.resumeJob()` implementation
+- [x] Review `SynthesisJobRepository` save/load logic
+- [x] Identify where job state persistence fails on app restart
+- [x] **Root Cause Identified**:
+  - Job is saved to disk correctly
+  - Resume detection works (shows dialog)
+  - Bug: Pipeline doesn't load existing segments' status properly
+  - All segments reset to "pending" even if some were completed
+
+**2.2 Fix Resume Logic**
+- [ ] Update `GenerationPipeline.resumeJob()`:
+  - Load job from disk via repository
+  - Restore segment statuses (completed, failed, pending)
+  - Skip segments that are already completed
+  - Only process pending/failed segments
+  - Preserve completed segment audio file paths
+- [ ] Update `GenerationPipeline.startJob()`:
+  - Save job state immediately after creating it
+  - Save job state after each segment completion
+  - Ensure atomic writes to prevent corruption
+- [ ] Add persistence checkpoints:
+  - Save job after every N segments (e.g., every 5 segments)
+  - Save immediately on pause
+  - Save on app backgrounding (use `scenePhase` observer)
+
+**2.3 State Persistence Improvements**
+- [ ] Update `SynthesisJob` to include more state:
+  - Add `lastProcessedSegmentIndex` field
+  - Add `resumeCount` to track how many times job was resumed
+  - Add `lastUpdatedAt` timestamp
+- [ ] Implement auto-save mechanism:
+  - Save job state every 30 seconds during generation
+  - Save immediately when user pauses
+  - Save when app enters background
+- [ ] Add resume validation:
+  - Verify segment audio files exist before marking as completed
+  - Re-generate missing audio files
+  - Handle corrupted job files gracefully
+
+#### Feature 3: Bug Fixes (Milestone 3 Phase 1)
+
+**3.1 UI Bugs**
+- [ ] Fix "Generate Sample" button size in `SampleGenerationView`
+  - Reduce button padding/height to match other buttons
+  - Review button style and make consistent with app design
+- [ ] Fix pause/resume button flickering in `GenerationProgressView`:
+  - Already attempted in `GenerationProgressViewModel.swift:195-208`
+  - Review state management logic
+  - Ensure `isPaused` state doesn't toggle unnecessarily
+  - Add debouncing if needed
+- [ ] Add "Close" button when generation is paused/completed:
+  - Show in `GenerationProgressView` sheet
+  - Allow user to dismiss the progress view
+  - Save state before closing
+
+**3.2 Persistence Bugs**
+- [ ] Fix `generationProfile` not persisting after sample generation:
+  - Verify `BookRepository.save()` is called after profile update
+  - Check if profile is included in JSON encoding
+  - Ensure file write completes before returning
+- [ ] Fix resumable job detection on app restart:
+  - Verify `SynthesisJobRepository.getResumableJobs()` works correctly
+  - Check if job status is properly saved as `.paused`
+  - Ensure dialog appears with correct resume options
+
+#### Feature 4: Testing & Validation
+
+**4.1 Manual Testing**
+- [ ] Test book-level audio indicators:
+  - Import book → Generate partial audio → Verify badge shows progress
+  - Complete generation → Verify badge shows 100% / "Complete"
+  - Restart app → Verify status persists
+- [ ] Test page-level indicators and playback:
+  - Expand page with audio → Verify segments shown
+  - Click segment button → Verify audio plays
+  - Play all segments → Verify sequential playback
+- [ ] Test resume functionality:
+  - Start generation → Pause → Close app
+  - Reopen app → Verify resume dialog appears
+  - Click resume → Verify generation continues from correct segment
+  - Verify no duplicate segments generated
+- [ ] Test edge cases:
+  - Pause during segment synthesis
+  - Force quit app during generation
+  - Delete audio files manually and resume
+  - Resume with different provider settings
+
+**4.2 Code Review**
+- [ ] Review all persistence code paths
+- [ ] Ensure error handling is robust
+- [ ] Add logging for debugging resume issues
+- [ ] Verify thread safety (MainActor usage)
+
+### Deliverables
+- Book cards show audio generation progress badges
+- Pages show audio indicators and playback controls when expanded
+- Users can play individual segments or all segments for a page
+- Resume functionality works correctly after app restart
+- No segment duplication when resuming
+- All Phase 1 bugs from Milestone 3 are fixed
+- Stable, polished user experience for audio generation
+
+---
+
 ## Milestone 4: Playback & Export
 
 **Goal**: Enable in-app playback and export to mp3/randr formats.

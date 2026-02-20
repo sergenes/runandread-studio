@@ -12,18 +12,26 @@ struct BookCard: View {
     let isSelected: Bool
     let onSelect: () -> Void
 
+    @State private var audioStatus: BookAudioStatus?
+
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: 16) {
-                // Status indicator
-                StatusIndicator(status: bookStatus)
-
                 // Book info
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(book.title)
-                        .font(.headline)
-                        .foregroundColor(.appPrimary)
-                        .lineLimit(2)
+                    HStack(spacing: 8) {
+                        Text(book.title)
+                            .font(.headline)
+                            .foregroundColor(.appPrimary)
+                            .lineLimit(2)
+
+                        Spacer()
+
+                        // Audio status badge
+                        if let status = audioStatus, status.status != .noAudio {
+                            AudioStatusBadge(status: status)
+                        }
+                    }
 
                     if let author = book.author {
                         Text(author)
@@ -38,9 +46,9 @@ struct BookCard: View {
                     .font(.caption)
                     .foregroundColor(.appPrimary.opacity(0.6))
 
-                    if let progress = conversionProgress {
-                        ProgressView(value: progress)
-                            .tint(.appAccent)
+                    if let status = audioStatus, status.status == .inProgress {
+                        ProgressView(value: status.progressPercentage)
+                            .tint(.orange)
                             .frame(height: 4)
                     }
                 }
@@ -57,15 +65,13 @@ struct BookCard: View {
             .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
         }
         .buttonStyle(.plain)
+        .onAppear {
+            loadAudioStatus()
+        }
     }
 
-    private var bookStatus: BookStatus {
-        // TODO: Calculate actual status from synthesis job
-        if book.generationProfile == nil {
-            return .textOnly
-        }
-        // For now, return textOnly
-        return .textOnly
+    private func loadAudioStatus() {
+        audioStatus = BookAudioStatusService.shared.getStatus(for: book.id)
     }
 
     private var formattedCharacterCount: String {
@@ -91,37 +97,31 @@ struct BookCard: View {
         }
     }
 
-    private var conversionProgress: Double? {
-        // TODO: Calculate from synthesis job
-        return nil
-    }
 }
 
-enum BookStatus {
-    case textOnly
-    case readyToConvert
-    case partlyConverted
-    case audioAvailable
-}
+// MARK: - Audio Status Badge
 
-private struct StatusIndicator: View {
-    let status: BookStatus
+private struct AudioStatusBadge: View {
+    let status: BookAudioStatus
 
     var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 12, height: 12)
+        Text(status.displayStatus)
+            .font(.caption2)
+            .fontWeight(.semibold)
+            .foregroundColor(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(backgroundColor)
+            .cornerRadius(4)
     }
 
-    private var color: Color {
-        switch status {
-        case .textOnly:
+    private var backgroundColor: Color {
+        switch status.status {
+        case .noAudio:
             return .gray
-        case .readyToConvert:
-            return .blue
-        case .partlyConverted:
+        case .inProgress:
             return .orange
-        case .audioAvailable:
+        case .completed:
             return .green
         }
     }

@@ -234,6 +234,7 @@ struct SampleGenerationView: View {
                     await viewModel.generateSample()
                 }
             }
+            .frame(width: 200)
             .disabled(viewModel.isGenerating || viewModel.selectedProviderId == nil || viewModel.selectedVoiceId == nil)
 
             // Progress indicator

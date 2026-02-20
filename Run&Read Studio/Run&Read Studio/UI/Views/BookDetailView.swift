@@ -100,7 +100,7 @@ struct BookDetailView: View {
 
     private var pagesList: some View {
         LazyVStack(spacing: 8) {
-            ForEach(book.pages) { page in
+            ForEach(book.pages.filter { $0.pageNumber >= book.startingPageNumber }) { page in
                 makePageCard(for: page)
             }
         }
@@ -463,6 +463,9 @@ private struct PageCard: View {
     let isExpanded: Bool
     let onTap: () -> Void
 
+    @StateObject private var playbackViewModel = PagePlaybackViewModel()
+    @State private var pageAudioStatus: PageAudioStatus?
+
     var body: some View {
         VStack(spacing: 0) {
             // Header (always visible)
@@ -506,10 +509,22 @@ private struct PageCard: View {
             }
             .buttonStyle(.plain)
 
-            // Expanded content (page text)
+            // Expanded content (page text + playback controls)
             if isExpanded {
                 Divider()
                     .padding(.horizontal, 12)
+
+                // Playback controls (if audio available)
+                if let status = pageAudioStatus, status.hasAudio {
+                    PagePlaybackControls(
+                        segments: status.segments,
+                        playbackViewModel: playbackViewModel
+                    )
+                    .padding(12)
+
+                    Divider()
+                        .padding(.horizontal, 12)
+                }
 
                 ScrollView {
                     Text(page.text)
@@ -528,6 +543,19 @@ private struct PageCard: View {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(Color.appPrimary.opacity(0.1), lineWidth: 1)
         )
+        .onAppear {
+            loadPageAudioStatus()
+            playbackViewModel.loadSegments(for: page.bookId, pageNumber: page.pageNumber)
+        }
+        .onChange(of: isExpanded) { newValue in
+            if !newValue {
+                playbackViewModel.stop()
+            }
+        }
+    }
+
+    private func loadPageAudioStatus() {
+        pageAudioStatus = PageAudioStatusService.shared.getStatus(for: page.bookId, pageNumber: page.pageNumber)
     }
 }
 

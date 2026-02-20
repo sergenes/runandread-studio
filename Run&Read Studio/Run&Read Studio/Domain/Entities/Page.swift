@@ -23,9 +23,15 @@ struct Page: Codable, Identifiable {
     }
 
     /// Check if this page has any generated audio segments
+    /// Note: This is computed on-demand, not stored
     var hasGeneratedAudio: Bool {
-        // This will be updated when we map segments to pages
-        // For now, return false
-        false
+        let status = PageAudioStatusService.shared.getStatus(for: bookId, pageNumber: pageNumber)
+        return status?.hasAudio ?? false
+    }
+
+    /// Get the number of audio segments for this page
+    var audioSegmentCount: Int {
+        let status = PageAudioStatusService.shared.getStatus(for: bookId, pageNumber: pageNumber)
+        return status?.segmentCount ?? 0
     }
 }

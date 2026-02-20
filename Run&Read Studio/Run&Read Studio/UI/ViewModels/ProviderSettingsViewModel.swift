@@ -113,8 +113,8 @@ class ProviderSettingsViewModel: ObservableObject {
         }
     }
 
-    init(providerManager: ProviderManager = .shared) {
-        self.providerManager = providerManager
+    init() {
+        self.providerManager = .shared
 
         // Observe provider manager updates
         providerManager.objectWillChange

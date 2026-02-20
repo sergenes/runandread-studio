@@ -173,7 +173,7 @@ struct JobSummaryView: View {
     private var footerSection: some View {
         HStack(spacing: 12) {
             ActionButton(
-                title: "Start New",
+                title: "Not Now",
                 style: .secondary,
                 action: {
                     dismiss()
@@ -181,7 +181,7 @@ struct JobSummaryView: View {
             )
 
             ActionButton(
-                title: "Resume",
+                title: "Resume Generation",
                 style: .primary,
                 action: {
                     onResume()

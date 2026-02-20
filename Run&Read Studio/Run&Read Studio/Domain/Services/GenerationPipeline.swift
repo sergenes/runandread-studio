@@ -167,19 +167,30 @@ class GenerationPipeline: ObservableObject {
     func resumeJob(_ job: SynthesisJob) async throws {
         logger.info("Resuming synthesis job: \(job.id)")
 
+        // IMPORTANT: Reload job from disk to get latest segment statuses
+        // This ensures we don't lose progress from previous sessions
+        let reloadedJob = try jobRepository.loadJob(for: job.bookId, jobId: job.id)
+
+        logger.info("Reloaded job from disk: \(reloadedJob.completedSegments) of \(reloadedJob.segments.count) segments completed")
+
         // Reset state
         isPaused = false
         isCancelled = false
         startTime = Date()
 
-        // Update job status
-        var updatedJob = job
+        // Calculate processed characters from completed segments
+        processedCharacters = reloadedJob.segments
+            .filter { $0.status.isComplete }
+            .reduce(0) { $0 + $1.text.count }
+
+        // Update job status to running
+        var updatedJob = reloadedJob
         updatedJob.status = .running
         try jobRepository.saveJob(updatedJob, for: job.bookId)
 
         currentJob = updatedJob
 
-        // Continue generation
+        // Continue generation (will automatically skip completed segments)
         try await processSegments(job: updatedJob)
     }
 

@@ -112,9 +112,37 @@ class LibraryViewModel: ObservableObject {
         preferencesManager.lastViewedBookId = book.id.value
     }
 
-    func deleteBook(_ book: Book) {
-        // TODO: Implement deletion
-        logger.warning("Book deletion not yet implemented")
+    func deleteBook(_ book: Book) async {
+        do {
+            // Check if book has active generation job
+            let jobs = try SynthesisJobRepository.shared.loadAllJobs(for: book.id)
+            if let activeJob = jobs.first(where: { $0.status == .running }) {
+                errorMessage = "Cannot delete book while audio generation is in progress. Please wait for generation to complete or pause it first."
+                logger.warning("Blocked deletion attempt - active job running for book: \(book.title)")
+                return
+            }
+            
+            // Delete all resources (pages, audio, metadata, jobs)
+            let repository = BookRepository()
+            try repository.deleteAllResources(bookId: book.id)
+            
+            // Remove from books array
+            if let index = books.firstIndex(where: { $0.id == book.id }) {
+                books.remove(at: index)
+            }
+            
+            // Clear selection if deleted book was selected
+            if selectedBook?.id == book.id {
+                selectedBook = nil
+                preferencesManager.lastViewedBookId = nil
+            }
+            
+            logger.info("Successfully deleted book: \(book.title) [\(book.id.value)]")
+            
+        } catch {
+            logger.error("Failed to delete book: \(error.localizedDescription)")
+            errorMessage = "Failed to delete book: \(error.localizedDescription)"
+        }
     }
 }
 

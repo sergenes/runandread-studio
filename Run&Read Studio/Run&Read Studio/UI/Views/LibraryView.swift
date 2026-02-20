@@ -12,6 +12,8 @@ struct LibraryView: View {
     @StateObject var viewModel: LibraryViewModel
     @StateObject var importViewModel: ImportViewModel
     @State private var showingImporter = false
+    @Binding var showingDeleteConfirmation: Bool
+    @Binding var bookToDelete: Book?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,6 +61,7 @@ struct LibraryView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+
         .onAppear {
             viewModel.loadLibrary()
         }
@@ -106,7 +109,11 @@ struct LibraryView: View {
                     BookCard(
                         book: book,
                         isSelected: viewModel.selectedBook?.id == book.id,
-                        onSelect: { viewModel.selectBook(book) }
+                        onSelect: { viewModel.selectBook(book) },
+                        onDelete: {
+                            bookToDelete = book
+                            showingDeleteConfirmation = true
+                        }
                     )
                 }
             }
@@ -172,7 +179,9 @@ struct LibraryView: View {
             vm.books = MockData.sampleBooks
             return vm
         }(),
-        importViewModel: ImportViewModel(importService: BookImportService(bookRepository: BookRepository()))
+        importViewModel: ImportViewModel(importService: BookImportService(bookRepository: BookRepository())),
+        showingDeleteConfirmation: .constant(false),
+        bookToDelete: .constant(nil)
     )
     .frame(width: 500, height: 700)
 }
@@ -186,7 +195,9 @@ struct LibraryView: View {
             ),
             preferencesManager: PreferencesManager.shared
         ),
-        importViewModel: ImportViewModel(importService: BookImportService(bookRepository: BookRepository()))
+        importViewModel: ImportViewModel(importService: BookImportService(bookRepository: BookRepository())),
+        showingDeleteConfirmation: .constant(false),
+        bookToDelete: .constant(nil)
     )
     .frame(width: 500, height: 700)
 }
@@ -204,7 +215,9 @@ struct LibraryView: View {
             vm.books = MockData.sampleBooks
             return vm
         }(),
-        importViewModel: ImportViewModel(importService: BookImportService(bookRepository: BookRepository()))
+        importViewModel: ImportViewModel(importService: BookImportService(bookRepository: BookRepository())),
+        showingDeleteConfirmation: .constant(false),
+        bookToDelete: .constant(nil)
     )
     .frame(width: 500, height: 700)
     .preferredColorScheme(.dark)

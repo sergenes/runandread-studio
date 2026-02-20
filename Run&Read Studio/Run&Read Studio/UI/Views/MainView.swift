@@ -10,6 +10,8 @@ import SwiftUI
 struct MainView: View {
     @StateObject private var libraryViewModel: LibraryViewModel
     @StateObject private var importViewModel: ImportViewModel
+    @State private var showingDeleteConfirmation = false
+    @State private var bookToDelete: Book?
 
     init() {
         let fileSystemManager = FileSystemManager.shared
@@ -44,6 +46,36 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 900, minHeight: 600)
+        .overlay {
+            if showingDeleteConfirmation, let book = bookToDelete {
+                ZStack {
+                    Color.black.opacity(0.3)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            showingDeleteConfirmation = false
+                            bookToDelete = nil
+                        }
+                    
+                    DeleteConfirmationDialog(
+                        bookTitle: book.title,
+                        onConfirm: {
+                            Task {
+                                await libraryViewModel.deleteBook(book)
+                                showingDeleteConfirmation = false
+                                bookToDelete = nil
+                            }
+                        },
+                        onCancel: {
+                            showingDeleteConfirmation = false
+                            bookToDelete = nil
+                        }
+                    )
+                    .background(Color(NSColor.windowBackgroundColor))
+                    .cornerRadius(12)
+                    .shadow(radius: 20)
+                }
+            }
+        }
     }
 
     private var sidebarView: some View {
@@ -62,7 +94,9 @@ struct MainView: View {
             // Library view
             LibraryView(
                 viewModel: libraryViewModel,
-                importViewModel: importViewModel
+                importViewModel: importViewModel,
+                showingDeleteConfirmation: $showingDeleteConfirmation,
+                bookToDelete: $bookToDelete
             )
         }
         .frame(minWidth: 350, idealWidth: 400)

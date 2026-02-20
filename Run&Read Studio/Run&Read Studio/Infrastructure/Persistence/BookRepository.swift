@@ -52,6 +52,29 @@ class BookRepository {
         logger.info("Deleted book: \(bookId.value.uuidString)")
     }
     
+    /// Delete all resources for a book including directory, pages, audio, metadata, and synthesis jobs
+    func deleteAllResources(bookId: BookId) throws {
+        logger.info("Starting deletion of all resources for book: \(bookId.value.uuidString)")
+        
+        // Delete all synthesis jobs first
+        do {
+            try SynthesisJobRepository.shared.deleteAllJobs(for: bookId)
+            logger.debug("Deleted all synthesis jobs for book")
+        } catch {
+            logger.error("Failed to delete synthesis jobs: \(error.localizedDescription)")
+            // Continue with deletion even if job cleanup fails
+        }
+        
+        // Delete entire book directory (includes pages, audio, metadata, etc.)
+        do {
+            try fileManager.deleteBookDirectory(for: bookId)
+            logger.info("Successfully deleted all resources for book: \(bookId.value.uuidString)")
+        } catch {
+            logger.error("Failed to delete book directory: \(error.localizedDescription)")
+            throw error
+        }
+    }
+    
     func loadAll() throws -> [Book] {
         let bookIds = fileManager.scanLibrary()
         return bookIds.compactMap { bookId in

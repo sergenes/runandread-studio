@@ -11,6 +11,7 @@ struct BookCard: View {
     let book: Book
     let isSelected: Bool
     let onSelect: () -> Void
+    let onDelete: () -> Void
 
     @State private var audioStatus: BookAudioStatus?
 
@@ -65,6 +66,13 @@ struct BookCard: View {
             .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive) {
+                onDelete()
+            } label: {
+                Label("Delete Book", systemImage: "trash")
+            }
+        }
         .onAppear {
             loadAudioStatus()
         }
@@ -134,19 +142,22 @@ private struct AudioStatusBadge: View {
         BookCard(
             book: MockData.sampleBook1,
             isSelected: false,
-            onSelect: {}
+            onSelect: {},
+            onDelete: {}
         )
 
         BookCard(
             book: MockData.sampleBook2,
             isSelected: false,
-            onSelect: {}
+            onSelect: {},
+            onDelete: {}
         )
 
         BookCard(
             book: MockData.sampleBook3,
             isSelected: false,
-            onSelect: {}
+            onSelect: {},
+            onDelete: {}
         )
     }
     .padding()
@@ -157,7 +168,8 @@ private struct AudioStatusBadge: View {
     BookCard(
         book: MockData.sampleBook1,
         isSelected: true,
-        onSelect: {}
+        onSelect: {},
+        onDelete: {}
     )
     .padding()
     .frame(width: 400)
@@ -168,13 +180,15 @@ private struct AudioStatusBadge: View {
         BookCard(
             book: MockData.sampleBook1,
             isSelected: false,
-            onSelect: {}
+            onSelect: {},
+            onDelete: {}
         )
 
         BookCard(
             book: MockData.sampleBook2,
             isSelected: true,
-            onSelect: {}
+            onSelect: {},
+            onDelete: {}
         )
     }
     .padding()

@@ -578,6 +578,15 @@ xcodebuild build \
   -scheme "Run&Read Studio" \
   -configuration Debug \
   -destination "generic/platform=macOS"
+  -quiet
+  
+  
+xcodebuild build \
+  -scheme "Run&Read Studio" \
+  -configuration Debug \
+  -destination "generic/platform=macOS" \
+  -quiet \
+  2>&1 | grep -E "^(.*/[^:]+:[0-9]+:[0-9]+: )?error:"  
 ```
 
 Full command line invocation:

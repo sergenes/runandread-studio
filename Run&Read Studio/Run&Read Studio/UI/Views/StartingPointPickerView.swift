@@ -14,72 +14,49 @@ struct StartingPointPickerView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(Array(document.chapters.enumerated()), id: \.element.order) { index, chapter in
-                        ChapterRowView(
-                            chapter: chapter,
-                            isSelected: index == selectedIndex,
-                            onSelect: { onSelect(index) }
-                        )
-                    }
-                }
-                .padding(.vertical, 8)
-            }
-            .frame(maxHeight: 250)
-        }
-    }
-}
+            Text("Select where to start (character offset)")
+                .font(.caption)
+                .foregroundColor(.secondary)
 
-private struct ChapterRowView: View {
-    let chapter: ImportedChapter
-    let isSelected: Bool
-    let onSelect: () -> Void
+            HStack {
+                TextField("Character offset", value: Binding(
+                    get: { selectedIndex },
+                    set: { onSelect($0) }
+                ), format: .number)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 150)
 
-    var body: some View {
-        Button(action: onSelect) {
-            HStack(spacing: 12) {
-                // Selection indicator
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(isSelected ? .appAccent : .appPrimary.opacity(0.3))
-                    .font(.title3)
-
-                // Chapter info
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(chapter.title)
-                        .font(.body)
-                        .fontWeight(isSelected ? .semibold : .regular)
-                        .foregroundColor(.appPrimary)
-                        .lineLimit(2)
-
-                    Text(previewText)
-                        .font(.caption)
-                        .foregroundColor(.appPrimary.opacity(0.6))
-                        .lineLimit(2)
-                }
-
-                Spacer()
-
-                // Character count
-                Text("\(chapter.text.count) chars")
+                Text("of \(document.fullText.count) total")
                     .font(.caption)
-                    .foregroundColor(.appPrimary.opacity(0.5))
+                    .foregroundColor(.secondary)
             }
-            .padding(12)
-            .background(isSelected ? Color.appAccent.opacity(0.1) : Color.appSurface)
-            .cornerRadius(8)
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(isSelected ? Color.appAccent : Color.clear, lineWidth: 1)
-            )
+
+            Text("Preview:")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            ScrollView {
+                Text(previewText)
+                    .font(.body)
+                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(Color.surface.opacity(0.5))
+                    .cornerRadius(8)
+            }
+            .frame(maxHeight: 200)
         }
-        .buttonStyle(.plain)
     }
 
     private var previewText: String {
-        let trimmed = chapter.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let preview = String(trimmed.prefix(100))
-        return preview.count < trimmed.count ? preview + "..." : preview
+        let startIndex = document.fullText.index(
+            document.fullText.startIndex,
+            offsetBy: min(selectedIndex, document.fullText.count),
+            limitedBy: document.fullText.endIndex
+        ) ?? document.fullText.startIndex
+
+        let preview = String(document.fullText[startIndex...].prefix(200))
+        return preview.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

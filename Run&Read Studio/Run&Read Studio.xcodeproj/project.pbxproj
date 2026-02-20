@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1EC38A472F47F2B800A8CE3A /* EPUBKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1EC38A462F47F2B800A8CE3A /* EPUBKit */; };
+		1EC38A4A2F47F2D700A8CE3A /* SwiftSoup in Frameworks */ = {isa = PBXBuildFile; productRef = 1EC38A492F47F2D700A8CE3A /* SwiftSoup */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		1E7F736A2F44C05300E00F60 /* Run&Read Studio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Run&Read Studio.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +28,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1EC38A472F47F2B800A8CE3A /* EPUBKit in Frameworks */,
+				1EC38A4A2F47F2D700A8CE3A /* SwiftSoup in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +72,8 @@
 			);
 			name = "Run&Read Studio";
 			packageProductDependencies = (
+				1EC38A462F47F2B800A8CE3A /* EPUBKit */,
+				1EC38A492F47F2D700A8CE3A /* SwiftSoup */,
 			);
 			productName = "Run&Read Studio";
 			productReference = 1E7F736A2F44C05300E00F60 /* Run&Read Studio.app */;
@@ -94,6 +103,10 @@
 			);
 			mainGroup = 1E7F73612F44C05300E00F60;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				1EC38A452F47F2B800A8CE3A /* XCRemoteSwiftPackageReference "EPUBKit" */,
+				1EC38A482F47F2D700A8CE3A /* XCRemoteSwiftPackageReference "SwiftSoup" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1E7F736B2F44C05300E00F60 /* Products */;
 			projectDirPath = "";
@@ -261,7 +274,17 @@
 				DEVELOPMENT_TEAM = 2ZHU68F9DV;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -294,7 +317,17 @@
 				DEVELOPMENT_TEAM = 2ZHU68F9DV;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -337,6 +370,38 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		1EC38A452F47F2B800A8CE3A /* XCRemoteSwiftPackageReference "EPUBKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/witekbobrowski/EPUBKit.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.5.0;
+			};
+		};
+		1EC38A482F47F2D700A8CE3A /* XCRemoteSwiftPackageReference "SwiftSoup" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/scinfu/SwiftSoup";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.3;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1EC38A462F47F2B800A8CE3A /* EPUBKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1EC38A452F47F2B800A8CE3A /* XCRemoteSwiftPackageReference "EPUBKit" */;
+			productName = EPUBKit;
+		};
+		1EC38A492F47F2D700A8CE3A /* SwiftSoup */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1EC38A482F47F2D700A8CE3A /* XCRemoteSwiftPackageReference "SwiftSoup" */;
+			productName = SwiftSoup;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1E7F73622F44C05300E00F60 /* Project object */;
 }

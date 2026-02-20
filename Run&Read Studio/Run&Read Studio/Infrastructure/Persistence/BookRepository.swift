@@ -64,17 +64,17 @@ class BookRepository {
         }
     }
     
-    // MARK: - Chapter Text Storage
-    
-    func saveChapterText(_ chapter: Chapter, bookId: BookId) throws {
-        let chapterPath = fileManager.chapterPath(for: bookId, chapterId: chapter.id)
-        try chapter.rawText.write(to: chapterPath, atomically: true, encoding: .utf8)
-        logger.debug("Saved chapter text: \(chapter.title)")
+    // MARK: - Page Text Storage
+
+    func savePageText(_ page: Page, bookId: BookId) throws {
+        let pagePath = fileManager.pagePath(for: bookId, pageId: page.id)
+        try page.text.write(to: pagePath, atomically: true, encoding: .utf8)
+        logger.debug("Saved page text: Page \(page.pageNumber)")
     }
-    
-    func loadChapterText(bookId: BookId, chapterId: ChapterId) throws -> String {
-        let chapterPath = fileManager.chapterPath(for: bookId, chapterId: chapterId)
-        return try String(contentsOf: chapterPath, encoding: .utf8)
+
+    func loadPageText(bookId: BookId, pageId: PageId) throws -> String {
+        let pagePath = fileManager.pagePath(for: bookId, pageId: pageId)
+        return try String(contentsOf: pagePath, encoding: .utf8)
     }
     
     // MARK: - TTS Configuration

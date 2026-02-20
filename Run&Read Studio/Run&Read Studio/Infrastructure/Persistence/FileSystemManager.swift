@@ -41,7 +41,7 @@ class FileSystemManager {
         try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         
         // Create subdirectories
-        try fileManager.createDirectory(at: dir.appendingPathComponent("chapters", isDirectory: true), withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: dir.appendingPathComponent("pages", isDirectory: true), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: dir.appendingPathComponent("audio", isDirectory: true), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: dir.appendingPathComponent("merged", isDirectory: true), withIntermediateDirectories: true)
         
@@ -69,10 +69,10 @@ class FileSystemManager {
         bookDirectory(for: bookId).appendingPathComponent("tts-config.json")
     }
     
-    func chapterPath(for bookId: BookId, chapterId: ChapterId) -> URL {
+    func pagePath(for bookId: BookId, pageId: PageId) -> URL {
         bookDirectory(for: bookId)
-            .appendingPathComponent("chapters", isDirectory: true)
-            .appendingPathComponent("chapter-\(chapterId.value.uuidString).txt")
+            .appendingPathComponent("pages", isDirectory: true)
+            .appendingPathComponent("page-\(pageId.value.uuidString).txt")
     }
     
     func audioSegmentPath(for bookId: BookId, segmentId: UUID) -> URL {
@@ -80,14 +80,23 @@ class FileSystemManager {
             .appendingPathComponent("audio", isDirectory: true)
             .appendingPathComponent("segment-\(segmentId.uuidString).mp3")
     }
+
+    func audioSegmentPath(for jobId: UUID, segmentId: UUID) -> URL {
+        // For M3, we'll store segments in a temp directory with jobId
+        // In M4, we'll move them to the book directory after job completion
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Run&Read Studio", isDirectory: true)
+            .appendingPathComponent("jobs", isDirectory: true)
+            .appendingPathComponent(jobId.uuidString, isDirectory: true)
+
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        return tempDir.appendingPathComponent("segment-\(segmentId.uuidString).m4a")
+    }
     
-    func mergedAudioPath(for bookId: BookId, chapterId: ChapterId? = nil) -> URL {
+    func mergedAudioPath(for bookId: BookId) -> URL {
         let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
-        if let chapterId = chapterId {
-            return mergedDir.appendingPathComponent("chapter-\(chapterId.value.uuidString).mp3")
-        } else {
-            return mergedDir.appendingPathComponent("audiobook.mp3")
-        }
+        return mergedDir.appendingPathComponent("audiobook.mp3")
     }
     
     func timestampsPath(for bookId: BookId) -> URL {

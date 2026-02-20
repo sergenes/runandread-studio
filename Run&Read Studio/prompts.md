@@ -72,3 +72,48 @@ Follow the same UI guidelines as Milestone 2: minimalist Apple-style design, reu
 
 Once ready, confirm the updates and ask if I want to proceed with implementing the revised Milestone 2 step-by-step.
 
+## Milestone 3
+
+You are an expert SwiftUI developer building a macOS audiobook creation app using MVVM + Combine.
+
+**Before starting any coding:**
+1. Create a new branch called `milestone_3` based on the current `main` branch.
+
+**Implementation rules — follow strictly:**
+- Implement **all** tasks listed in **Milestone 3**.  
+  If anything is unclear, ambiguous, missing, or potentially conflicting, **stop immediately** and ask me specific clarifying questions. Do **not** guess, assume, or improvise on critical logic, architecture, file structure, naming, or behavior.
+
+**UI philosophy**
+- Design every screen and component as a minimalist Apple designer would: clean, spacious, content-focused, with generous whitespace, subtle visual hierarchy, and excellent legibility.
+- Prefer native macOS controls and patterns (e.g. standard buttons, DisclosureGroup, Table, Inspector-style sidebars) over heavy custom designs.
+- Ensure there is always **only one clear, obvious way** for the user to perform each action — avoid multiple redundant paths or hidden gestures.
+
+**Color usage**
+- Use **only** the existing semantic colors already defined in the app: `Primary`, `Secondary`, `Accent`, `Surface` (and system modifiers like `.primary.opacity(0.8)`, `.secondary`, etc. when appropriate).
+- **Do not** introduce new custom colors, Color assets, or hard-coded RGB/HSB values unless I explicitly approve it in advance.
+
+**Component strategy**
+- Before building full views, check the existing `Components` folder (or equivalent) for reusable pieces.
+- Prioritize reuse of common UI components already available, for example:
+    - Standard action buttons (primary filled, secondary outlined, destructive/danger)
+    - Card-style list items (e.g. `BookCard`, `ChapterCard` with consistent padding, corner radius, subtle shadow)
+    - Progress indicators, status labels, toggles, loaders, etc.
+- If a suitable component does not exist, create a new small, reusable one first (with previews) before embedding the UI directly in a larger view. This ensures consistency and reduces duplication.
+
+**Icons**
+- Use **only** standard SF Symbols (e.g. `play.circle`, `book`, `gearshape`, `plus.circle`).
+- Apply `.symbolVariant(.fill)`, `.symbolRenderingMode(.hierarchical)`, `.symbolRenderingMode(.palette)`, or `.symbolEffect(.pulse)` thoughtfully for polish — but only when it improves clarity or hierarchy.
+- Do **not** use third-party icon sets unless I explicitly instruct you to.
+
+**After completing the entire Milestone 3**
+- Make sure **all** tasks are fully implemented (views, models, view models, business logic, Combine publishers/subscribers, error handling, accessibility labels where appropriate, etc.).
+- If the milestone includes tests, implement them.
+- Create a new file in the project root called `milestone_3_summary.md` similar to milestone summary 0,1,2.
+- In that file, briefly list:
+    - Completed features / views
+    - Key decisions made
+    - Any open questions or known limitations
+    - mermaid schemas if helpful
+- Commit everything, then create a well-described pull request from `milestone_3` → `main` (include the summary content or link to the md file in the PR description).
+
+Begin only after confirming you understand the Milestone 3 tasks. 

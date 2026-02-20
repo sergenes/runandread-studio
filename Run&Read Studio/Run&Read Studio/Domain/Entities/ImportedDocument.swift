@@ -13,8 +13,7 @@ struct ImportedDocument: Identifiable {
     let format: DocumentFormat
     var title: String
     var author: String?
-    var chapters: [ImportedChapter]
-    var startingPageIndex: Int? // Index of first page/chapter to include
+    var fullText: String // The complete text to be paginated
 
     enum DocumentFormat {
         case txt
@@ -23,31 +22,18 @@ struct ImportedDocument: Identifiable {
     }
 }
 
-struct ImportedChapter {
-    var title: String
-    var text: String
-    var order: Int
-}
-
 extension ImportedDocument {
-    /// Converts the imported document to a Book entity
+    /// Converts the imported document to a Book entity with pagination
     func toBook() -> Book {
         let bookId = BookId()
-        let startIndex = startingPageIndex ?? 0
 
-        let validChapters = chapters
-            .filter { $0.order >= startIndex }
-            .enumerated()
-            .map { index, imported in
-                Chapter(
-                    id: ChapterId(),
-                    bookId: bookId,
-                    title: imported.title,
-                    order: index,
-                    rawText: imported.text,
-                    normalizedText: nil
-                )
-            }
+        // Use pagination service to split into pages
+        let paginationService = DefaultPaginationService()
+        let pages = paginationService.paginate(
+            text: fullText,
+            bookId: bookId,
+            charsPerPage: 2000
+        )
 
         return Book(
             id: bookId,
@@ -55,7 +41,7 @@ extension ImportedDocument {
             author: author,
             importedAt: Date(),
             sourceFilePath: sourceURL.path,
-            chapters: validChapters,
+            pages: pages,
             generationProfile: nil
         )
     }

@@ -166,6 +166,34 @@ stateDiagram-v2
 
 **Cloud Providers** (Premium, Optional)
 - **OpenAI TTS**, **ElevenLabs**, **Deepgram**, etc.
+
+```bash
+curl https://api.openai.com/v1/audio/speech \
+  -H "Authorization: Bearer API_KEY" \                       
+  -H "Content-Type: application/json" \
+  -d '{                        
+    "model": "gpt-4o-mini-tts",                                         
+    "input": "Today is a wonderful day to build something people love!",
+    "voice": "coral",                                       
+    "instructions": "Speak in a cheerful and positive tone."
+  }' \               
+  --output speech.mp3
+
+
+
+
+curl -X POST "https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?output_format=mp3_44100_128" \
+  -H "xi-api-key: API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: audio/mpeg" \
+  -d '{
+    "text": "Hello! This is a test of ElevenLabs text-to-speech API.",
+    "model_id": "eleven_v3"
+  }' \
+  --output output.mp3
+
+```
+
 - **Protocol**: `TTSProviderAdapter` (existing)
 - **Requires API keys**: User-provided, stored securely in Keychain
 - **Higher quality**: Premium voices and features

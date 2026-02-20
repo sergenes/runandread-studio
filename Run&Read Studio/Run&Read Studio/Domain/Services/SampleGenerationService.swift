@@ -202,18 +202,18 @@ class SampleGenerationService {
         case .bookStart:
             return extractFromStart(of: book, maxChars: targetChars)
 
-        case .chapter(let index):
-            guard index < book.chapters.count else {
+        case .page(let index):
+            guard index < book.pages.count else {
                 return extractFromStart(of: book, maxChars: targetChars)
             }
-            return extractFromChapter(book.chapters[index], maxChars: targetChars)
+            return extractFromPage(book.pages[index], maxChars: targetChars)
 
-        case .custom(let chapterIndex, let characterOffset):
-            guard chapterIndex < book.chapters.count else {
+        case .custom(let pageIndex, let characterOffset):
+            guard pageIndex < book.pages.count else {
                 return extractFromStart(of: book, maxChars: targetChars)
             }
             return extractFromOffset(
-                book.chapters[chapterIndex],
+                book.pages[pageIndex],
                 offset: characterOffset,
                 maxChars: targetChars
             )
@@ -221,14 +221,14 @@ class SampleGenerationService {
     }
 
     private func extractFromStart(of book: Book, maxChars: Int) -> String {
-        guard let firstChapter = book.chapters.first else {
+        guard let firstPage = book.pages.first else {
             return ""
         }
-        return extractFromChapter(firstChapter, maxChars: maxChars)
+        return extractFromPage(firstPage, maxChars: maxChars)
     }
 
-    private func extractFromChapter(_ chapter: Chapter, maxChars: Int) -> String {
-        let text = chapter.rawText
+    private func extractFromPage(_ page: Page, maxChars: Int) -> String {
+        let text = page.text
 
         guard text.count > maxChars else {
             return text
@@ -246,24 +246,18 @@ class SampleGenerationService {
     }
 
     private func extractFromOffset(
-        _ chapter: Chapter,
+        _ page: Page,
         offset: Int,
         maxChars: Int
     ) -> String {
-        let text = chapter.rawText
+        let text = page.text
         let startIndex = text.index(text.startIndex, offsetBy: min(offset, text.count))
         let remaining = String(text[startIndex...])
 
-        return extractFromChapter(
-            Chapter(
-                id: chapter.id,
-                bookId: chapter.bookId,
-                title: chapter.title,
-                order: chapter.order,
-                rawText: remaining
-            ),
-            maxChars: maxChars
-        )
+        var offsetPage = page
+        offsetPage.text = remaining
+
+        return extractFromPage(offsetPage, maxChars: maxChars)
     }
 }
 
@@ -271,8 +265,8 @@ class SampleGenerationService {
 
 enum ExcerptLocation: Hashable {
     case bookStart
-    case chapter(Int)
-    case custom(chapterIndex: Int, characterOffset: Int)
+    case page(Int)
+    case custom(pageIndex: Int, characterOffset: Int)
 }
 
 enum SampleProviderType {

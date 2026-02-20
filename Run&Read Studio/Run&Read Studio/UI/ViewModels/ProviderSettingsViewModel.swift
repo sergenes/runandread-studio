@@ -45,6 +45,9 @@ class ProviderSettingsViewModel: ObservableObject {
     @Published var validationMessage: String?
     @Published var validationSuccess: Bool = false
     @Published var isLoadingVoices: Bool = false
+    @Published var hasStoredKey: Bool = false
+    @Published var isAPIKeyReadOnly: Bool = false
+    @Published var showDeleteConfirmation: Bool = false
 
     // Cloud TTS settings
     @Published var cloudVoiceSpeed: Double = 1.0
@@ -115,8 +118,11 @@ class ProviderSettingsViewModel: ObservableObject {
 
         // Observe provider manager updates
         providerManager.objectWillChange
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.loadProviders()
+                Task { @MainActor in
+                    self?.loadProviders()
+                }
             }
             .store(in: &cancellables)
 
@@ -147,19 +153,23 @@ class ProviderSettingsViewModel: ObservableObject {
     }
 
     func selectLocalProvider(_ providerId: String) {
-        selectedProviderType = .local
-        selectedProviderId = providerId
-        loadLocalProviderSettings()
+        Task { @MainActor in
+            selectedProviderType = .local
+            selectedProviderId = providerId
+            loadLocalProviderSettings()
 
-        PreferencesManager.shared.defaultProviderId = providerId
+            PreferencesManager.shared.defaultProviderId = providerId
+        }
     }
 
     func selectCloudProvider(_ providerId: String) {
-        selectedProviderType = .cloud
-        selectedProviderId = providerId
-        loadCloudProviderSettings()
+        Task { @MainActor in
+            selectedProviderType = .cloud
+            selectedProviderId = providerId
+            loadCloudProviderSettings()
 
-        PreferencesManager.shared.defaultProviderId = providerId
+            PreferencesManager.shared.defaultProviderId = providerId
+        }
     }
 
     /// Unified method to select any provider (local or cloud)
@@ -179,14 +189,16 @@ class ProviderSettingsViewModel: ObservableObject {
             return
         }
 
-        // Load voices synchronously (local providers)
-        localVoices = providerManager.fetchLocalVoices(for: providerId)
+        Task { @MainActor in
+            // Load voices synchronously (local providers)
+            localVoices = providerManager.fetchLocalVoices(for: providerId)
 
-        if selectedLocalVoiceId == nil, let firstVoice = localVoices.first {
-            selectedLocalVoiceId = firstVoice.id
+            if selectedLocalVoiceId == nil, let firstVoice = localVoices.first {
+                selectedLocalVoiceId = firstVoice.id
+            }
+
+            logger.info("Loaded \(self.localVoices.count) local voices for \(providerId)")
         }
-
-        logger.info("Loaded \(self.localVoices.count) local voices for \(providerId)")
     }
 
     // MARK: - Cloud Provider Settings
@@ -197,16 +209,34 @@ class ProviderSettingsViewModel: ObservableObject {
             return
         }
 
-        // Load API key status
-        if let config = providerManager.getConfiguration(for: providerId) {
-            apiKey = "" // Don't display stored keys for security
-            validationMessage = config.validationStatus == .valid ? "API key validated" : nil
-            validationSuccess = config.validationStatus == .valid
-        }
+        Task { @MainActor in
+            // Load API key status
+            if let config = providerManager.getConfiguration(for: providerId) {
+                // Check if key is stored
+                hasStoredKey = (try? KeychainManager.shared.loadAPIKey(for: providerId)) != nil
 
-        // Clear cloud voices (will be loaded on demand)
-        cloudVoices = []
-        selectedCloudVoiceId = nil
+                if hasStoredKey, let storedKey = try? KeychainManager.shared.loadAPIKey(for: providerId) {
+                    // Show prefix of stored key (first 10 chars)
+                    let prefix = String(storedKey.prefix(10))
+                    apiKey = "\(prefix)..."
+                    isAPIKeyReadOnly = true
+                } else {
+                    apiKey = ""
+                    isAPIKeyReadOnly = false
+                }
+
+                validationMessage = config.validationStatus == .valid ? "API key validated" : nil
+                validationSuccess = config.validationStatus == .valid
+            } else {
+                hasStoredKey = false
+                isAPIKeyReadOnly = false
+                apiKey = ""
+            }
+
+            // Clear cloud voices (will be loaded on demand)
+            cloudVoices = []
+            selectedCloudVoiceId = nil
+        }
     }
 
     // MARK: - API Key Management (Cloud Only)
@@ -237,8 +267,8 @@ class ProviderSettingsViewModel: ObservableObject {
         validationSuccess = false
 
         do {
-            // Save key first if provided
-            if !apiKey.isEmpty {
+            // Save key first if provided and not read-only
+            if !apiKey.isEmpty && !isAPIKeyReadOnly {
                 try providerManager.saveAPIKey(apiKey, for: providerId)
             }
 
@@ -248,7 +278,13 @@ class ProviderSettingsViewModel: ObservableObject {
             validationSuccess = isValid
 
             if isValid {
-                apiKey = "" // Clear input after successful validation
+                hasStoredKey = true
+                isAPIKeyReadOnly = true
+                // Show prefix of stored key
+                if let storedKey = try? KeychainManager.shared.loadAPIKey(for: providerId) {
+                    let prefix = String(storedKey.prefix(10))
+                    apiKey = "\(prefix)..."
+                }
             }
 
             logger.info("API key validation for \(providerId): \(isValid ? "success" : "failed")")
@@ -261,6 +297,10 @@ class ProviderSettingsViewModel: ObservableObject {
         isValidating = false
     }
 
+    func confirmDeleteAPIKey() {
+        showDeleteConfirmation = true
+    }
+
     func deleteAPIKey() {
         guard let providerId = selectedProviderId else {
             return
@@ -271,8 +311,11 @@ class ProviderSettingsViewModel: ObservableObject {
             apiKey = ""
             validationMessage = "API key deleted"
             validationSuccess = false
+            hasStoredKey = false
+            isAPIKeyReadOnly = false
             cloudVoices = []
             selectedCloudVoiceId = nil
+            showDeleteConfirmation = false
             logger.info("API key deleted for \(providerId)")
         } catch {
             validationMessage = "Failed to delete API key: \(error.localizedDescription)"

@@ -51,13 +51,28 @@ class PreferencesManager {
     }
     
     // MARK: - Processing Settings
-    
+
+    /// Maximum number of concurrent segment synthesis tasks
+    /// Default: 3 for cloud providers, 1 for local providers (to prevent audio glitches)
     var concurrencyLimit: Int {
         get {
             let value = defaults.integer(forKey: Keys.concurrencyLimit)
-            return value > 0 ? value : 3 // Default to 3 concurrent requests
+            return value > 0 ? value : 3
         }
-        set { defaults.set(newValue, forKey: Keys.concurrencyLimit) }
+        set {
+            let clampedValue = max(1, min(newValue, 10)) // 1-10 range
+            defaults.set(clampedValue, forKey: Keys.concurrencyLimit)
+        }
+    }
+
+    /// Get recommended concurrency limit for a specific provider
+    func recommendedConcurrency(for providerId: String) -> Int {
+        // Local providers should use concurrency of 1 to avoid audio issues
+        if providerId.starts(with: "apple-") || providerId.starts(with: "local-") {
+            return 1
+        }
+        // Cloud providers can handle more concurrency
+        return concurrencyLimit
     }
     
     // MARK: - UI State

@@ -2,11 +2,13 @@
 //  EPUBParser.swift
 //  Run&Read Studio
 //
-//  Parser for EPUB files using native Foundation APIs
+//  Parser for EPUB files using EPUBKit
 //
 
 import Foundation
 import OSLog
+import EPUBKit
+import SwiftSoup
 
 private let logger = Logger.ingestion
 
@@ -30,150 +32,84 @@ class EPUBParser: DocumentParser {
             }
         }
 
-        // Create temporary directory for extraction
-        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-
-        defer {
-            try? FileManager.default.removeItem(at: tempDir)
-        }
-
-        // Unzip EPUB (EPUB is a ZIP file)
-        try unzip(epubURL: url, to: tempDir)
-
-        // Parse container.xml to find content.opf location
-        let containerPath = tempDir.appendingPathComponent("META-INF/container.xml")
-        guard let containerData = try? Data(contentsOf: containerPath),
-              let containerXML = try? XMLDocument(data: containerData),
-              let rootfilePath = try? containerXML.nodes(forXPath: "//rootfile/@full-path").first?.stringValue else {
-            logger.error("Failed to parse container.xml")
-            throw ParsingError.extractionFailed("Invalid EPUB structure")
-        }
-
-        // Parse content.opf for metadata and spine
-        let opfPath = tempDir.appendingPathComponent(rootfilePath)
-        let opfDir = opfPath.deletingLastPathComponent()
-
-        guard let opfData = try? Data(contentsOf: opfPath),
-              let opfXML = try? XMLDocument(data: opfData) else {
-            logger.error("Failed to parse content.opf")
-            throw ParsingError.extractionFailed("Failed to parse EPUB metadata")
+        // Parse EPUB using EPUBKit
+        guard let document = EPUBDocument(url: url) else {
+            logger.error("Failed to parse EPUB with EPUBKit")
+            throw ParsingError.invalidFile
         }
 
         // Extract metadata
-        let title = try? opfXML.nodes(forXPath: "//dc:title").first?.stringValue ?? url.deletingPathExtension().lastPathComponent
-        let author = try? opfXML.nodes(forXPath: "//dc:creator").first?.stringValue
+        let title = document.metadata.title ?? url.deletingPathExtension().lastPathComponent
+        let author = document.metadata.creator?.name
 
-        // Get spine items (reading order)
-        guard let spineItems = try? opfXML.nodes(forXPath: "//spine/itemref/@idref") else {
-            throw ParsingError.extractionFailed("Failed to parse EPUB spine")
-        }
+        // Extract content using spine-based approach (matches iOS implementation)
+        // Each paragraph becomes a page - return array with special marker
+        let paragraphs = extractContent(document: document)
 
-        // Build chapters from spine
-        var chapters: [ImportedChapter] = []
-        for (index, spineItem) in spineItems.enumerated() {
-            guard let idref = spineItem.stringValue,
-                  let manifestItem = try? opfXML.nodes(forXPath: "//manifest/item[@id='\(idref)']/@href").first?.stringValue else {
-                continue
-            }
-
-            let contentPath = opfDir.appendingPathComponent(manifestItem)
-            guard let htmlData = try? Data(contentsOf: contentPath),
-                  let htmlString = String(data: htmlData, encoding: .utf8) else {
-                continue
-            }
-
-            let plainText = stripHTML(htmlString)
-            guard !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                continue
-            }
-
-            // Try to extract chapter title from HTML
-            let chapterTitle = extractChapterTitle(from: htmlString) ?? "Chapter \(index + 1)"
-
-            chapters.append(ImportedChapter(
-                title: chapterTitle,
-                text: plainText,
-                order: index
-            ))
-        }
-
-        guard !chapters.isEmpty else {
+        guard !paragraphs.isEmpty else {
+            logger.error("No content extracted from EPUB")
             throw ParsingError.emptyDocument
         }
 
-        logger.info("Parsed EPUB file: \(chapters.count) chapter(s) extracted")
+        // Join with special delimiter that PaginationService will recognize
+        // Use a unique marker to indicate pre-paginated content
+        let fullText = "###PREPAGINATED###\n" + paragraphs.joined(separator: "\n###PAGE###\n")
+
+        logger.info("Parsed EPUB: \(paragraphs.count) pages extracted")
 
         return ImportedDocument(
             sourceURL: url,
             format: .epub,
-            title: title ?? url.deletingPathExtension().lastPathComponent,
+            title: title,
             author: author,
-            chapters: chapters,
-            startingPageIndex: nil
+            fullText: fullText
         )
     }
 
-    // MARK: - Helper Methods
+    // MARK: - Content Extraction (iOS Approach)
 
-    private func unzip(epubURL: URL, to destination: URL) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
-        process.arguments = ["-q", epubURL.path, "-d", destination.path]
-
-        try process.run()
-        process.waitUntilExit()
-
-        guard process.terminationStatus == 0 else {
-            throw ParsingError.extractionFailed("Failed to unzip EPUB")
+    /// Extract content from EPUB document using spine order and SwiftSoup
+    /// This matches the iOS implementation - each paragraph becomes a page
+    private func extractContent(document: EPUBDocument) -> [String] {
+        guard let bundle = Bundle(path: document.contentDirectory.path()) else {
+            logger.error("EPUB bundle unresolved")
+            return []
         }
-    }
 
-    private func stripHTML(_ html: String) -> String {
-        var result = html
-
-        // Remove script and style tags with their content
-        result = result.replacingOccurrences(of: "<script[^>]*>[\\s\\S]*?</script>", with: "", options: .regularExpression)
-        result = result.replacingOccurrences(of: "<style[^>]*>[\\s\\S]*?</style>", with: "", options: .regularExpression)
-
-        // Remove all HTML tags
-        result = result.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
-
-        // Decode HTML entities
-        result = result.replacingOccurrences(of: "&nbsp;", with: " ")
-        result = result.replacingOccurrences(of: "&amp;", with: "&")
-        result = result.replacingOccurrences(of: "&lt;", with: "<")
-        result = result.replacingOccurrences(of: "&gt;", with: ">")
-        result = result.replacingOccurrences(of: "&quot;", with: "\"")
-        result = result.replacingOccurrences(of: "&#39;", with: "'")
-
-        // Normalize whitespace
-        result = result.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-        result = result.replacingOccurrences(of: "\\n\\s*\\n", with: "\n\n", options: .regularExpression)
-
-        return result.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func extractChapterTitle(from html: String) -> String? {
-        // Try to find title in h1, h2, or title tags
-        let patterns = [
-            "<h1[^>]*>([^<]+)</h1>",
-            "<h2[^>]*>([^<]+)</h2>",
-            "<title[^>]*>([^<]+)</title>"
-        ]
-
-        for pattern in patterns {
-            if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-               let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
-               match.numberOfRanges > 1,
-               let range = Range(match.range(at: 1), in: html) {
-                let title = String(html[range]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !title.isEmpty {
-                    return title
-                }
+        // Get content files in spine order (correct reading order)
+        let contentFiles = document.spine.items.compactMap { item in
+            if let manifestItem = document.manifest.items.first(where: { (_, value) in item.idref == value.id }) {
+                return bundle.bundleURL.appendingPathComponent(manifestItem.value.path)
+            } else {
+                return nil
             }
         }
 
-        return nil
+        // Filter out front/back matter sections
+        let strippedSections: [String] = [
+            "title", "section", "cover", "colophon", "imprint", "endnote", "copyright"
+        ]
+
+        return contentFiles
+            .filter { url in
+                let lastPathComponent = url.deletingPathExtension().lastPathComponent.lowercased()
+                return !strippedSections.contains(where: lastPathComponent.contains)
+            }
+            .flatMap { url in
+                do {
+                    let htmlContent = try String(contentsOf: url, encoding: .utf8)
+                    let doc = try SwiftSoup.parse(htmlContent)
+
+                    // Extract text from paragraphs and headings
+                    return try doc.select("p,h1,h2,h3,h4,h5,h6,pre")
+                        .compactMap { element in
+                            try element.text().trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                        .filter { !$0.isEmpty }
+                } catch {
+                    logger.error("Failed to parse HTML file: \(url.lastPathComponent) - \(error.localizedDescription)")
+                    return []
+                }
+            }
     }
 }

@@ -16,7 +16,6 @@ class ImportViewModel: ObservableObject {
     @Published var importedDocument: ImportedDocument?
     @Published var isImporting = false
     @Published var errorMessage: String?
-    @Published var showingStartingPointPicker = false
 
     private let importService: BookImportService
 
@@ -32,11 +31,6 @@ class ImportViewModel: ObservableObject {
             do {
                 let document = try await importService.importDocument(from: url)
                 importedDocument = document
-
-                // For PDF/EPUB, show starting point picker
-                if document.format != .txt {
-                    showingStartingPointPicker = true
-                }
 
                 logger.info("File imported successfully: \(document.title)")
             } catch {
@@ -68,10 +62,6 @@ class ImportViewModel: ObservableObject {
         }
     }
 
-    func updateStartingPoint(_ index: Int) {
-        importedDocument?.startingPageIndex = index
-    }
-
     func updateMetadata(title: String, author: String?) {
         importedDocument?.title = title
         importedDocument?.author = author
@@ -80,6 +70,5 @@ class ImportViewModel: ObservableObject {
     func reset() {
         importedDocument = nil
         errorMessage = nil
-        showingStartingPointPicker = false
     }
 }

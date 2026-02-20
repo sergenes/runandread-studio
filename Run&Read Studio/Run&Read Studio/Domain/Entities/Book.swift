@@ -13,17 +13,22 @@ struct Book: Codable, Identifiable {
     var author: String?
     let importedAt: Date
     var sourceFilePath: String?
-    var chapters: [Chapter]
+    var pages: [Page]
     var generationProfile: GenerationProfile?
-    
+    var startingPageNumber: Int = 1 // Page number to start generation from (1-based)
+
     var totalCharacterCount: Int {
-        chapters.reduce(0) { $0 + $1.rawText.count }
+        pages.reduce(0) { $0 + $1.text.count }
     }
-    
+
     var estimatedReadingTimeSeconds: Double {
         // Formula: totalSeconds = (characterCount × 0.08) / voiceRate
         let voiceRate = generationProfile?.voiceRate ?? 1.0
         return Double(totalCharacterCount) * 0.08 / voiceRate
+    }
+
+    var pagesToGenerate: [Page] {
+        pages.filter { $0.pageNumber >= startingPageNumber }
     }
 }
 

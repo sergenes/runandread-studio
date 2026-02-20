@@ -16,7 +16,7 @@ enum MockData {
         author: "F. Scott Fitzgerald",
         importedAt: Date().addingTimeInterval(-86400 * 7), // 7 days ago
         sourceFilePath: "/Users/test/Documents/gatsby.epub",
-        chapters: sampleChapters,
+        pages: samplePages,
         generationProfile: nil
     )
 
@@ -26,13 +26,12 @@ enum MockData {
         author: "Harper Lee",
         importedAt: Date().addingTimeInterval(-86400 * 3), // 3 days ago
         sourceFilePath: "/Users/test/Documents/mockingbird.pdf",
-        chapters: [
-            Chapter(
-                id: ChapterId(),
+        pages: [
+            Page(
+                id: PageId(),
                 bookId: BookId(),
-                title: "Chapter 1",
-                order: 0,
-                rawText: String(repeating: "Sample text. ", count: 500),
+                pageNumber: 1,
+                text: String(repeating: "Sample text. ", count: 500),
                 normalizedText: nil
             )
         ],
@@ -45,13 +44,12 @@ enum MockData {
         author: "George Orwell",
         importedAt: Date().addingTimeInterval(-86400 * 14), // 14 days ago
         sourceFilePath: "/Users/test/Documents/1984.txt",
-        chapters: [
-            Chapter(
-                id: ChapterId(),
+        pages: [
+            Page(
+                id: PageId(),
                 bookId: BookId(),
-                title: "Part One",
-                order: 0,
-                rawText: String(repeating: "It was a bright cold day in April, and the clocks were striking thirteen. ", count: 100),
+                pageNumber: 1,
+                text: String(repeating: "It was a bright cold day in April, and the clocks were striking thirteen. ", count: 100),
                 normalizedText: nil
             )
         ],
@@ -60,31 +58,28 @@ enum MockData {
 
     static let sampleBooks = [sampleBook1, sampleBook2, sampleBook3]
 
-    // MARK: - Chapters
+    // MARK: - Pages
 
-    static let sampleChapters = [
-        Chapter(
-            id: ChapterId(),
+    static let samplePages = [
+        Page(
+            id: PageId(),
             bookId: BookId(),
-            title: "Chapter 1: The Party",
-            order: 0,
-            rawText: String(repeating: "In my younger and more vulnerable years my father gave me some advice that I've been turning over in my mind ever since. ", count: 50),
+            pageNumber: 1,
+            text: String(repeating: "In my younger and more vulnerable years my father gave me some advice that I've been turning over in my mind ever since. ", count: 20),
             normalizedText: nil
         ),
-        Chapter(
-            id: ChapterId(),
+        Page(
+            id: PageId(),
             bookId: BookId(),
-            title: "Chapter 2: The Valley of Ashes",
-            order: 1,
-            rawText: String(repeating: "About half way between West Egg and New York the motor road hastily joins the railroad. ", count: 40),
+            pageNumber: 2,
+            text: String(repeating: "About half way between West Egg and New York the motor road hastily joins the railroad. ", count: 20),
             normalizedText: nil
         ),
-        Chapter(
-            id: ChapterId(),
+        Page(
+            id: PageId(),
             bookId: BookId(),
-            title: "Chapter 3: Gatsby's Party",
-            order: 2,
-            rawText: String(repeating: "There was music from my neighbor's house through the summer nights. ", count: 45),
+            pageNumber: 3,
+            text: String(repeating: "There was music from my neighbor's house through the summer nights. ", count: 20),
             normalizedText: nil
         )
     ]
@@ -106,23 +101,7 @@ enum MockData {
         format: .pdf,
         title: "Sample Book Title",
         author: "Sample Author",
-        chapters: [
-            ImportedChapter(
-                title: "Table of Contents",
-                text: "Chapter 1... 1\nChapter 2... 15\nChapter 3... 42",
-                order: 0
-            ),
-            ImportedChapter(
-                title: "Chapter 1: Introduction",
-                text: String(repeating: "This is the introduction to our sample book. ", count: 20),
-                order: 1
-            ),
-            ImportedChapter(
-                title: "Chapter 2: Main Content",
-                text: String(repeating: "Here we dive into the main content of the book. ", count: 30),
-                order: 2
-            )
-        ],
-        startingPageIndex: nil
+        fullText: String(repeating: "This is sample text for our imported document. ", count: 100),
+        startingCharacterIndex: nil
     )
 }

@@ -59,86 +59,15 @@ class PDFParser: DocumentParser {
             throw ParsingError.emptyDocument
         }
 
-        // For v1: Create chapters based on page ranges (simple heuristic)
-        let chapters = createChaptersFromPages(fullText: fullText, pageCount: pageCount)
-
-        logger.info("Parsed PDF file: \(pageCount) pages, \(chapters.count) chapter(s) detected")
+        logger.info("Parsed PDF file: \(pageCount) pages, \(fullText.count) characters")
 
         return ImportedDocument(
             sourceURL: url,
             format: .pdf,
             title: title,
             author: author,
-            chapters: chapters,
-            startingPageIndex: nil
+            fullText: fullText,
+            startingCharacterIndex: nil
         )
-    }
-
-    private func createChaptersFromPages(fullText: String, pageCount: Int) -> [ImportedChapter] {
-        // Simple strategy: Try to detect chapter headings, otherwise split by page count
-        let lines = fullText.components(separatedBy: .newlines)
-
-        // Patterns for chapter headings
-        let chapterPatterns = [
-            #"^Chapter\s+\d+"#,
-            #"^CHAPTER\s+\d+"#,
-            #"^Chapter\s+[IVXLCDM]+"#,
-            #"^CHAPTER\s+[IVXLCDM]+"#
-        ]
-
-        var chapters: [ImportedChapter] = []
-        var currentChapterTitle = "Chapter 1"
-        var currentChapterText = ""
-        var chapterNumber = 1
-
-        for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-
-            // Check if line matches chapter pattern
-            var isChapterHeading = false
-            for pattern in chapterPatterns {
-                if let regex = try? NSRegularExpression(pattern: pattern),
-                   regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) != nil {
-                    isChapterHeading = true
-                    break
-                }
-            }
-
-            if isChapterHeading && !currentChapterText.isEmpty {
-                // Save previous chapter
-                chapters.append(ImportedChapter(
-                    title: currentChapterTitle,
-                    text: currentChapterText.trimmingCharacters(in: .whitespacesAndNewlines),
-                    order: chapterNumber - 1
-                ))
-
-                // Start new chapter
-                currentChapterTitle = trimmed
-                currentChapterText = ""
-                chapterNumber += 1
-            } else {
-                currentChapterText += line + "\n"
-            }
-        }
-
-        // Add final chapter
-        if !currentChapterText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            chapters.append(ImportedChapter(
-                title: currentChapterTitle,
-                text: currentChapterText.trimmingCharacters(in: .whitespacesAndNewlines),
-                order: chapterNumber - 1
-            ))
-        }
-
-        // If no chapters detected, treat entire text as single chapter
-        if chapters.isEmpty {
-            chapters.append(ImportedChapter(
-                title: "Full Document",
-                text: fullText.trimmingCharacters(in: .whitespacesAndNewlines),
-                order: 0
-            ))
-        }
-
-        return chapters
     }
 }

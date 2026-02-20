@@ -69,9 +69,9 @@ class EPUBParser: DocumentParser {
             throw ParsingError.extractionFailed("Failed to parse EPUB spine")
         }
 
-        // Build chapters from spine
-        var chapters: [ImportedChapter] = []
-        for (index, spineItem) in spineItems.enumerated() {
+        // Build full text from spine
+        var fullText = ""
+        for spineItem in spineItems {
             guard let idref = spineItem.stringValue,
                   let manifestItem = try? opfXML.nodes(forXPath: "//manifest/item[@id='\(idref)']/@href").first?.stringValue else {
                 continue
@@ -84,33 +84,24 @@ class EPUBParser: DocumentParser {
             }
 
             let plainText = stripHTML(htmlString)
-            guard !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                continue
+            if !plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                fullText += plainText + "\n\n"
             }
-
-            // Try to extract chapter title from HTML
-            let chapterTitle = extractChapterTitle(from: htmlString) ?? "Chapter \(index + 1)"
-
-            chapters.append(ImportedChapter(
-                title: chapterTitle,
-                text: plainText,
-                order: index
-            ))
         }
 
-        guard !chapters.isEmpty else {
+        guard !fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ParsingError.emptyDocument
         }
 
-        logger.info("Parsed EPUB file: \(chapters.count) chapter(s) extracted")
+        logger.info("Parsed EPUB file: \(fullText.count) characters extracted")
 
         return ImportedDocument(
             sourceURL: url,
             format: .epub,
             title: title ?? url.deletingPathExtension().lastPathComponent,
             author: author,
-            chapters: chapters,
-            startingPageIndex: nil
+            fullText: fullText,
+            startingCharacterIndex: nil
         )
     }
 

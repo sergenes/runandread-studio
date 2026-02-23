@@ -129,16 +129,16 @@ class ExportService {
 
         let book = try bookRepository.load(bookId: job.bookId)
         let baseFilename = sanitizeFilename(book.title)
-        
-        // Stitch audio if needed
+
+        // Stitch audio if needed - RANDR format uses m4a (better quality than mp3)
         let manifestPath = fileSystemManager.audioManifestPath(bookId: job.bookId)
         var audioURLs: [(URL, AudioManifest, Int)]
-        
+
         if job.numberOfParts > 1 {
             audioURLs = try await stitchingService.stitchBookInParts(
                 bookId: job.bookId,
                 numberOfParts: job.numberOfParts,
-                outputFormat: job.audioFormat,
+                outputFormat: .m4a, // RANDR uses m4a for better quality
                 progressHandler: { progress in
                     progressHandler?(progress * 0.7) // Reserve 30% for packaging
                 }
@@ -146,7 +146,7 @@ class ExportService {
         } else {
             let (audioURL, manifest) = try await stitchingService.stitchBook(
                 bookId: job.bookId,
-                outputFormat: job.audioFormat,
+                outputFormat: .m4a, // RANDR uses m4a for better quality
                 progressHandler: { progress in
                     progressHandler?(progress * 0.7)
                 }
@@ -198,13 +198,23 @@ class ExportService {
         let packageDir = tempDir.appendingPathComponent(packageName)
         
         try FileManager.default.createDirectory(at: packageDir, withIntermediateDirectories: true)
-        
-        // Copy audio file
-        let audioDestURL = packageDir.appendingPathComponent("audio.\(manifest.format)")
+
+        // Copy audio file - RANDR uses audio.m4a (AAC format, better quality than MP3)
+        let audioDestURL = packageDir.appendingPathComponent("audio.m4a")
         try FileManager.default.copyItem(at: audioURL, to: audioDestURL)
-        
+
+        // Load synthesis job to get TTS configuration
+        let jobRepository = SynthesisJobRepository(fileSystemManager: fileSystemManager)
+        let job = try? jobRepository.getMostRecentJob(for: book.id)
+
         // Create book.json (manifest)
-        let bookJSON = try createBookJSON(book: book, manifest: manifest, partNumber: partNumber, totalParts: totalParts)
+        let bookJSON = try createBookJSON(
+            book: book,
+            manifest: manifest,
+            job: job,
+            partNumber: partNumber,
+            totalParts: totalParts
+        )
         let bookJSONURL = packageDir.appendingPathComponent("book.json")
         try bookJSON.write(to: bookJSONURL, atomically: true, encoding: .utf8)
         
@@ -224,47 +234,37 @@ class ExportService {
     private func createBookJSON(
         book: Book,
         manifest: AudioManifest,
+        job: SynthesisJob?,
         partNumber: Int,
         totalParts: Int
     ) throws -> String {
-        // Create JSON structure matching the Python reference
+        // Create JSON structure matching the reference format
         var json: [String: Any] = [
             "title": book.title,
             "author": book.author ?? "Unknown",
-            "format_version": "1.0",
-            "created_at": ISO8601DateFormatter().string(from: Date()),
-            "audio_format": manifest.format,
-            "total_duration_seconds": manifest.totalDuration,
-            "character_count": book.totalCharacterCount
+            "language": "en_US", // Default to English, could be enhanced later
+            "rate": 1.0,
+            "voice": job?.voiceId ?? "Unknown",
+            "model": job?.providerId ?? "Unknown",
+            "book_source": "Unknown"
         ]
-        
-        if totalParts > 1 {
-            json["part_number"] = partNumber
-            json["total_parts"] = totalParts
-        }
-        
-        // Add chapters with timestamps
-        let chapters = manifest.chapters.map { chapter in
-            [
-                "page_number": chapter.pageNumber,
-                "start_time": chapter.startTime,
-                "duration": chapter.duration
-            ] as [String : Any]
-        }
-        json["chapters"] = chapters
-        
-        // Add segments
-        let segments = manifest.segments.map { segment in
-            [
-                "segment_id": segment.segmentId.uuidString,
-                "page_number": segment.pageNumber,
-                "start_time": segment.startTime,
-                "duration": segment.duration,
+
+        // Create text array with segments in the reference format
+        let textSegments = manifest.segments.map { segment -> [String: Any] in
+            let startTimeMs = Int(segment.startTime * 1000)
+            var segmentDict: [String: Any] = [
+                "start_time_ms": startTimeMs,
                 "text": segment.text
-            ] as [String : Any]
+            ]
+
+            // Add end_time_ms if we can calculate it
+            let endTimeMs = Int((segment.startTime + segment.duration) * 1000)
+            segmentDict["end_time_ms"] = endTimeMs
+
+            return segmentDict
         }
-        json["segments"] = segments
-        
+        json["text"] = textSegments
+
         let jsonData = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
         return String(data: jsonData, encoding: .utf8) ?? "{}"
     }

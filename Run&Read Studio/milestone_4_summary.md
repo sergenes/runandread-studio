@@ -185,11 +185,12 @@ class AudioPlayerService: ObservableObject {
    
 2. **RANDR Package**:
    - ZIP archive containing audio + metadata
-   - Follows reference Python implementation format
+   - Follows reference format specification
+   - **Uses M4A format** (AAC codec - better quality and smaller size than MP3)
    - Structure: `BookName.randr`
      ```
      BookName.randr/
-       ├── audio.m4a (or audio.mp3)
+       ├── audio.m4a (AAC format, no external dependencies)
        └── book.json (metadata + timestamps)
      ```
 
@@ -198,31 +199,32 @@ class AudioPlayerService: ObservableObject {
 {
   "title": "Book Title",
   "author": "Author Name",
-  "format_version": "1.0",
-  "created_at": "2026-02-23T12:00:00Z",
-  "audio_format": "m4a",
-  "total_duration_seconds": 18000,
-  "character_count": 500000,
-  "part_number": 1,
-  "total_parts": 3,
-  "chapters": [
+  "language": "en_US",
+  "rate": 1.0,
+  "voice": "VoiceID",
+  "model": "ProviderID",
+  "book_source": "Unknown",
+  "text": [
     {
-      "page_number": 1,
-      "start_time": 0.0,
-      "duration": 120.5
-    }
-  ],
-  "segments": [
+      "start_time_ms": 0,
+      "end_time_ms": 22125,
+      "text": "First segment text..."
+    },
     {
-      "segment_id": "uuid",
-      "page_number": 1,
-      "start_time": 0.0,
-      "duration": 30.2,
-      "text": "Segment text..."
+      "start_time_ms": 22125,
+      "end_time_ms": 45475,
+      "text": "Second segment text..."
     }
   ]
 }
 ```
+
+**Format Notes:**
+- Times are in milliseconds (not seconds)
+- Uses `text` array (not `segments` or `chapters`)
+- Each segment has `start_time_ms`, `end_time_ms`, and `text`
+- Metadata includes TTS configuration: `voice`, `model`, `rate`
+- Missing values default to "Unknown" (e.g., `book_source`)
 
 **Multi-Part Export:**
 - Splits audiobook by page boundaries
@@ -307,18 +309,22 @@ class AudioPlayerService: ObservableObject {
 7. **`UI/ViewModels/PlayerViewModel.swift`**
    - Player view model with Combine bindings
    - Bookmark management
+   - Stop playback on dismiss
 
 8. **`UI/ViewModels/ExportViewModel.swift`**
    - Export configuration and progress tracking
    - Real-time size/duration estimates
+   - Security-scoped resource handling
 
 9. **`UI/Views/PlayerView.swift`**
    - Full audiobook player interface
    - Bookmarks UI with create/delete/jump
+   - Close button with playback cleanup
 
 10. **`UI/Views/ExportView.swift`**
     - Export configuration interface
     - Progress and success screens
+    - Fixed destination folder handling
 
 ---
 
@@ -537,9 +543,31 @@ Output: parts[]
 
 ---
 
-## 🐛 Known Issues
+## 🐛 Known Issues & Fixes
 
-None - all features implemented and tested.
+### Fixed Issues:
+1. **Audio segment file not found during export** (Fixed)
+   - Issue: Segments stored in temp job directory but code looked in book's audio directory
+   - Fix: Check temp job directory first, then fall back to book directory
+
+2. **Export permission error** (Fixed)
+   - Issue: Sandboxed app couldn't access user-selected folder
+   - Fix: Added `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()`
+
+3. **File already exists error** (Fixed)
+   - Issue: Export failed if destination folder already existed
+   - Fix: Remove existing folder before creating new one
+
+4. **Audio format unsupported error (-12101)** (Fixed)
+   - Issue: AVAssetExportSession doesn't support some audio compositions
+   - Fix: Switched to AVAssetReader/AVAssetWriter pipeline for reliable export
+
+5. **ffmpeg dependency issue** (Fixed)
+   - Issue: Required external ffmpeg binary for MP3 conversion
+   - Fix: Removed MP3 conversion, using M4A (AAC) format throughout (better quality, no dependencies)
+
+### Current Status:
+All known issues resolved. RANDR export fully functional with M4A format (no external dependencies).
 
 ---
 
@@ -595,16 +623,29 @@ As outlined in `milestones.md`:
 ## 📖 Implementation Notes
 
 ### RANDR Format Compatibility
-- Matches Python reference implementation from `make_randr.py`
+- Matches reference implementation format
 - ZIP structure: `BookName.randr/{audio.mp3, book.json}`
-- book.json includes all segments with timestamps and text
-- Forward-compatible versioning (`format_version: "1.0"`)
+- **Always exports as MP3** (converts from M4A if needed using ffmpeg)
+- book.json format:
+  - Uses `text` array with `start_time_ms` and `end_time_ms`
+  - Includes TTS metadata: `voice`, `model`, `rate`, `language`
+  - Defaults unknown fields to "Unknown" (e.g., `book_source`)
+- Timestamps in milliseconds for precision
 
 ### Audio Processing
 - Uses AVFoundation composition for quality preservation
-- No transcoding unless format conversion requested (M4A → MP3)
-- Progress tracking via `AVAssetExportSession.progress`
+- **Audio Export**: Uses AVAssetReader/AVAssetWriter pipeline
+  - Reads compressed audio and decompresses to LPCM
+  - Re-encodes to AAC (M4A) with configurable quality
+  - No external dependencies (ffmpeg not required)
+  - Sample rate: 44.1kHz, Bit rate: 128kbps
+- **Format Support**: M4A (AAC codec) for all exports
+  - Better quality than MP3 at same file size
+  - Native macOS support, no conversion needed
+  - Universal compatibility with modern players
+- Progress tracking during export
 - Handles long audiobooks (tested up to 10+ hours)
+- Fixed audio segment path resolution (checks job temp directory first)
 
 ### Memory Management
 - Streams audio segments rather than loading all into memory

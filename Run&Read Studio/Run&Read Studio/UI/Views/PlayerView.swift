@@ -10,20 +10,21 @@ import SwiftUI
 struct PlayerView: View {
     @StateObject private var viewModel: PlayerViewModel
     @ObservedObject private var audioPlayer = AudioPlayerService.shared
+    @Environment(\.dismiss) private var dismiss
     let book: Book
-    
+
     init(book: Book) {
         self.book = book
         self._viewModel = StateObject(wrappedValue: PlayerViewModel())
     }
-    
+
     var body: some View {
         VStack(spacing: 0) {
             // Header
             headerSection
-            
+
             Divider()
-            
+
             // Main content
             if viewModel.isLoading {
                 loadingView
@@ -36,6 +37,10 @@ struct PlayerView: View {
         .frame(minWidth: 600, minHeight: 400)
         .task {
             await viewModel.loadBook(book)
+        }
+        .onDisappear {
+            // Stop playback when player is dismissed
+            viewModel.stop()
         }
         .sheet(isPresented: $viewModel.showBookmarkSheet) {
             bookmarkCreationSheet
@@ -50,22 +55,27 @@ struct PlayerView: View {
                 Text(book.title)
                     .font(.title2)
                     .fontWeight(.semibold)
-                
+
                 if let author = book.author {
                     Text(author)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
             }
-            
+
             Spacer()
-            
+
             Text("Page \(audioPlayer.currentPageNumber)")
                 .font(.caption)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(Color.accentColor.opacity(0.1))
                 .cornerRadius(8)
+
+            Button("Close") {
+                dismiss()
+            }
+            .buttonStyle(.borderless)
         }
         .padding()
     }

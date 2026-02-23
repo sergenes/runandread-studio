@@ -120,9 +120,8 @@ struct ExportView: View {
                 ) { result in
                     switch result {
                     case .success(let url):
-                        // Get the parent directory
-                        let parentURL = url.deletingLastPathComponent()
-                        selectedDestination = parentURL
+                        // Use the selected folder directly
+                        selectedDestination = url
                     case .failure(let error):
                         viewModel.errorMessage = error.localizedDescription
                     }

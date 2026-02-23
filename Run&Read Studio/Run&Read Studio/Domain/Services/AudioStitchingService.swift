@@ -69,22 +69,22 @@ class AudioStitchingService {
         progressHandler: ((Double) -> Void)? = nil
     ) async throws -> (audioURL: URL, manifest: AudioManifest) {
         logger.info("Starting audio stitching for book: \(bookId.value)")
-        
+
         // Load synthesis job to get segments
         let jobRepository = SynthesisJobRepository(fileSystemManager: fileSystemManager)
         guard let job = try? jobRepository.getMostRecentJob(for: bookId) else {
             throw AudioStitchingError.noJobFound
         }
-        
+
         // Filter only completed segments
         let completedSegments = job.segments.filter { $0.status == SegmentStatus.done }
         guard !completedSegments.isEmpty else {
             throw AudioStitchingError.noCompletedSegments
         }
-        
+
         // Sort segments by order
         let sortedSegments = completedSegments.sorted { $0.order < $1.order }
-        
+
         // Create temporary composition
         let composition = AVMutableComposition()
         guard let audioTrack = composition.addMutableTrack(
@@ -93,31 +93,40 @@ class AudioStitchingService {
         ) else {
             throw AudioStitchingError.compositionFailed
         }
-        
+
         var currentTime = CMTime.zero
         var manifestSegments: [MergedSegment] = []
-        
+
         // Process each segment
         for (index, segment) in sortedSegments.enumerated() {
             guard let audioFilename = segment.audioAssetPath else {
                 logger.warning("Segment \(segment.id.uuidString) has no audio file, skipping")
                 continue
             }
-            
-            let segmentURL = fileSystemManager.audioSegmentPath(
-                bookId: bookId,
-                filename: audioFilename
-            )
-            
-            guard FileManager.default.fileExists(atPath: segmentURL.path) else {
-                logger.warning("Audio file not found: \(segmentURL.path)")
+
+            // Try to find the audio file in the temp job directory first, then in book's audio directory
+            let segmentURL = fileSystemManager.audioSegmentPath(for: job.id, segmentId: segment.id)
+            let fallbackURL = fileSystemManager.audioSegmentPath(bookId: bookId, filename: audioFilename)
+
+            let actualURL: URL
+            if FileManager.default.fileExists(atPath: segmentURL.path) {
+                actualURL = segmentURL
+            } else if FileManager.default.fileExists(atPath: fallbackURL.path) {
+                actualURL = fallbackURL
+            } else {
+                logger.warning("Audio file not found at \(segmentURL.path) or \(fallbackURL.path)")
                 continue
             }
-            
+
+            guard FileManager.default.fileExists(atPath: actualURL.path) else {
+                logger.warning("Audio file not found: \(actualURL.path)")
+                continue
+            }
+
             // Load audio asset
-            let asset = AVURLAsset(url: segmentURL)
+            let asset = AVURLAsset(url: actualURL)
             guard let assetTrack = try? await asset.loadTracks(withMediaType: AVMediaType.audio).first else {
-                logger.warning("Failed to load audio track from: \(segmentURL.path)")
+                logger.warning("Failed to load audio track from: \(actualURL.path)")
                 continue
             }
 
@@ -274,6 +283,12 @@ class AudioStitchingService {
         outputFormat: ExportAudioFormat,
         progressHandler: ((Double) -> Void)? = nil
     ) async throws -> (audioURL: URL, manifest: AudioManifest) {
+        // Get job ID from the first segment
+        guard let firstSegment = segments.first else {
+            throw AudioStitchingError.noCompletedSegments
+        }
+        let jobId = firstSegment.jobId
+
         let composition = AVMutableComposition()
         guard let audioTrack = composition.addMutableTrack(
             withMediaType: .audio,
@@ -281,21 +296,27 @@ class AudioStitchingService {
         ) else {
             throw AudioStitchingError.compositionFailed
         }
-        
+
         var currentTime = CMTime.zero
         var manifestSegments: [MergedSegment] = []
-        
+
         for (index, segment) in segments.enumerated() {
             guard let audioFilename = segment.audioAssetPath else { continue }
-            
-            let segmentURL = fileSystemManager.audioSegmentPath(
-                bookId: bookId,
-                filename: audioFilename
-            )
-            
-            guard FileManager.default.fileExists(atPath: segmentURL.path) else { continue }
-            
-            let asset = AVURLAsset(url: segmentURL)
+
+            // Try to find the audio file in the temp job directory first, then in book's audio directory
+            let segmentURL = fileSystemManager.audioSegmentPath(for: jobId, segmentId: segment.id)
+            let fallbackURL = fileSystemManager.audioSegmentPath(bookId: bookId, filename: audioFilename)
+
+            let actualURL: URL
+            if FileManager.default.fileExists(atPath: segmentURL.path) {
+                actualURL = segmentURL
+            } else if FileManager.default.fileExists(atPath: fallbackURL.path) {
+                actualURL = fallbackURL
+            } else {
+                continue
+            }
+
+            let asset = AVURLAsset(url: actualURL)
             guard let assetTrack = try? await asset.loadTracks(withMediaType: AVMediaType.audio).first else { continue }
 
             let duration: CMTime = try await asset.load(.duration)

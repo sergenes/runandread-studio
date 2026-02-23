@@ -75,12 +75,18 @@ class ExportService {
             )
             audioURLs = [(audioURL, manifest, 1)]
         }
-        
+
+        // Ensure destination directory exists - remove if exists first to handle overwrites
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            try FileManager.default.removeItem(at: destinationURL)
+        }
+        try FileManager.default.createDirectory(at: destinationURL, withIntermediateDirectories: true, attributes: nil)
+
         // Copy to destination
         var exportedURLs: [URL] = []
         let book = try bookRepository.load(bookId: job.bookId)
         let baseFilename = sanitizeFilename(book.title)
-        
+
         for (sourceURL, _, partNumber) in audioURLs {
             let filename: String
             if audioURLs.count > 1 {
@@ -88,19 +94,26 @@ class ExportService {
             } else {
                 filename = "\(baseFilename).\(job.audioFormat.fileExtension)"
             }
-            
+
             let destURL = destinationURL.appendingPathComponent(filename)
-            
+
+            logger.info("Copying from: \(sourceURL.path)")
+            logger.info("Copying to: \(destURL.path)")
+
             // Remove if exists
             try? FileManager.default.removeItem(at: destURL)
-            
+
             // Copy file
-            try FileManager.default.copyItem(at: sourceURL, to: destURL)
-            exportedURLs.append(destURL)
-            
-            logger.info("Exported audio part to: \(destURL.path)")
+            do {
+                try FileManager.default.copyItem(at: sourceURL, to: destURL)
+                exportedURLs.append(destURL)
+                logger.info("Successfully exported audio part to: \(destURL.path)")
+            } catch {
+                logger.error("Failed to copy file: \(error.localizedDescription)")
+                throw ExportError.exportFailed("Failed to copy audio file: \(error.localizedDescription)")
+            }
         }
-        
+
         progressHandler?(1.0)
         return exportedURLs
     }
@@ -140,10 +153,16 @@ class ExportService {
             )
             audioURLs = [(audioURL, manifest, 1)]
         }
-        
+
+        // Ensure destination directory exists - remove if exists first to handle overwrites
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            try FileManager.default.removeItem(at: destinationURL)
+        }
+        try FileManager.default.createDirectory(at: destinationURL, withIntermediateDirectories: true, attributes: nil)
+
         // Create RANDR packages
         var exportedURLs: [URL] = []
-        
+
         for (audioURL, manifest, partNumber) in audioURLs {
             let randrURL = try createRANDRPackage(
                 book: book,

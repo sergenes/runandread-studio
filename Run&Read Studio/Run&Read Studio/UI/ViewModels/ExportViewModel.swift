@@ -91,13 +91,13 @@ class ExportViewModel: ObservableObject {
     
     func export(to destinationURL: URL) async {
         guard let book = book else { return }
-        
+
         isExporting = true
         progress = 0
         errorMessage = nil
         exportedURLs = []
         showSuccessMessage = false
-        
+
         let job = ExportJob(
             bookId: book.id,
             format: exportFormat,
@@ -105,7 +105,15 @@ class ExportViewModel: ObservableObject {
             numberOfParts: numberOfParts,
             status: .running
         )
-        
+
+        // Start accessing security-scoped resource
+        let hasAccess = destinationURL.startAccessingSecurityScopedResource()
+        defer {
+            if hasAccess {
+                destinationURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
         do {
             let urls = try await exportService.exportBook(
                 job,
@@ -116,11 +124,11 @@ class ExportViewModel: ObservableObject {
                     }
                 }
             )
-            
+
             exportedURLs = urls
             showSuccessMessage = true
             isExporting = false
-            
+
             logger.info("Export completed: \(urls.count) files")
         } catch {
             errorMessage = error.localizedDescription

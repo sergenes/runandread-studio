@@ -13,8 +13,10 @@ struct BookDetailView: View {
     @State private var showingProviderSettings = false
     @State private var showingGenerationProgress = false
     @State private var showingJobSummary = false
+    @State private var showingExport = false
     @State private var resumableJob: SynthesisJob?
     @State private var expandedPageId: PageId?
+    @State private var audioStatus: BookAudioStatus?
 
     var body: some View {
         mainContent
@@ -30,8 +32,12 @@ struct BookDetailView: View {
             .sheet(isPresented: $showingJobSummary) {
                 jobSummarySheet
             }
+            .sheet(isPresented: $showingExport) {
+                ExportView(book: book)
+            }
             .task {
                 await checkForResumableJob()
+                loadAudioStatus()
             }
     }
 
@@ -233,6 +239,14 @@ struct BookDetailView: View {
 
             Spacer()
 
+            // Export button (only for completed audiobooks)
+            if let status = audioStatus, status.status == .completed {
+                Button("Export") {
+                    showingExport = true
+                }
+                .buttonStyle(.borderless)
+            }
+
             Button("Configure Provider") {
                 showingProviderSettings = true
             }
@@ -241,6 +255,10 @@ struct BookDetailView: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
         .background(Color.appSurface.opacity(0.5))
+    }
+
+    private func loadAudioStatus() {
+        audioStatus = BookAudioStatusService.shared.getStatus(for: book.id)
     }
 
     // MARK: - Book's Voice Config Section

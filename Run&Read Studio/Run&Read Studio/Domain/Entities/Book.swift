@@ -27,6 +27,18 @@ struct Book: Codable, Identifiable {
         return Double(totalCharacterCount) * 0.08 / voiceRate
     }
 
+    var estimatedReadingTimeFormatted: String {
+        let seconds = estimatedReadingTimeSeconds
+        let hours = Int(seconds) / 3600
+        let minutes = (Int(seconds) % 3600) / 60
+
+        if hours > 0 {
+            return "\(hours)h \(minutes)m"
+        } else {
+            return "\(minutes)m"
+        }
+    }
+
     var pagesToGenerate: [Page] {
         pages.filter { $0.pageNumber >= startingPageNumber }
     }

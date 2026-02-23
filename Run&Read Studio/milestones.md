@@ -496,8 +496,10 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
   - Display conversion progress (0-100%)
 - [ ] Implement Export Context:
   - `ExportJob`, `ExportArtifact` entities
+  - user should be able to split concatenated audio and randr into parts (part1, part2, part3,..) to make large audio files deliverable by email, and more useful
+  - Export to .m4a (concatenated audio)
   - Export to mp3 (concatenated audio)
-  - Export to **randr format** (specification TBD by user):
+  - Export to **randr format** (specification find in make_randr.py):
     ('/Users/sergenes/projects/runandread-audiobook/mp32randr/make_randr.py')
     - Book metadata
     - Chapter list with timestamps
@@ -505,13 +507,14 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
     - Synthesis profile snapshot
     - Resume/bookmark info (optional)
 - [ ] Build Export UI:
-  - Format selection (mp3 / randr)
+  - amount of parts selection with indication of time/size for each part 
+  - Format selection (m4a / mp3 / randr)
   - Export progress indicator
   - Destination picker (save dialog)
 
 ### Deliverables
 - In-app playback working
-- Export to mp3 and randr formats
+- Export to concatenated .m4a, mp3, and randr formats
 - Library view shows playback controls when selected
 - Audio stitching with timestamped manifest
 

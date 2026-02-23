@@ -12,8 +12,23 @@ struct BookCard: View {
     let isSelected: Bool
     let onSelect: () -> Void
     let onDelete: () -> Void
+    let onPlay: (() -> Void)?
 
     @State private var audioStatus: BookAudioStatus?
+
+    init(
+        book: Book,
+        isSelected: Bool,
+        onSelect: @escaping () -> Void,
+        onDelete: @escaping () -> Void,
+        onPlay: (() -> Void)? = nil
+    ) {
+        self.book = book
+        self.isSelected = isSelected
+        self.onSelect = onSelect
+        self.onDelete = onDelete
+        self.onPlay = onPlay
+    }
 
     var body: some View {
         Button(action: onSelect) {
@@ -52,6 +67,22 @@ struct BookCard: View {
                             .tint(.orange)
                             .frame(height: 4)
                     }
+                }
+
+                // Play button for completed audiobooks (when selected)
+                if isSelected,
+                   let status = audioStatus,
+                   status.status == .completed,
+                   let onPlay = onPlay {
+                    Button(action: {
+                        onPlay()
+                    }) {
+                        Image(systemName: "play.circle.fill")
+                            .font(.system(size: 32))
+                            .foregroundColor(.appAccent)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Play audiobook")
                 }
 
                 Spacer()

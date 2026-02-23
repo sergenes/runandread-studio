@@ -1,0 +1,141 @@
+//
+//  ExportViewModel.swift
+//  Run&Read Studio
+//
+//  ViewModel for audiobook export
+//
+
+import Foundation
+import OSLog
+import Combine
+
+@MainActor
+class ExportViewModel: ObservableObject {
+    @Published var book: Book?
+    @Published var exportFormat: ExportJob.ExportFormat = .audio
+    @Published var audioFormat: ExportAudioFormat = .m4a
+    @Published var numberOfParts: Int = 1
+    @Published var isExporting = false
+    @Published var progress: Double = 0
+    @Published var errorMessage: String?
+    @Published var exportedURLs: [URL] = []
+    @Published var showSuccessMessage = false
+
+    private let exportService: ExportService
+    private let logger = Logger.export
+    
+    var canExport: Bool {
+        book != nil && !isExporting
+    }
+    
+    var estimatedPartSize: String {
+        guard let book = book else { return "N/A" }
+        
+        // Rough estimation: 80ms per character, then calculate audio size
+        let totalSeconds = book.estimatedReadingTimeSeconds
+        let totalMB: Double
+        
+        switch audioFormat {
+        case .m4a:
+            // AAC: ~1MB per minute at 128kbps
+            totalMB = (totalSeconds / 60) * 1.0
+        case .mp3:
+            // MP3: ~1.5MB per minute at 192kbps
+            totalMB = (totalSeconds / 60) * 1.5
+        }
+        
+        let mbPerPart = totalMB / Double(numberOfParts)
+        
+        if mbPerPart < 1 {
+            return String(format: "%.0f KB", mbPerPart * 1024)
+        } else if mbPerPart < 1024 {
+            return String(format: "%.1f MB", mbPerPart)
+        } else {
+            return String(format: "%.2f GB", mbPerPart / 1024)
+        }
+    }
+    
+    var estimatedPartDuration: String {
+        guard let book = book else { return "N/A" }
+        
+        let totalSeconds = book.estimatedReadingTimeSeconds
+        let secondsPerPart = totalSeconds / Double(numberOfParts)
+        
+        let hours = Int(secondsPerPart) / 3600
+        let minutes = (Int(secondsPerPart) % 3600) / 60
+        
+        if hours > 0 {
+            return "\(hours)h \(minutes)m"
+        } else {
+            return "\(minutes)m"
+        }
+    }
+    
+    init(exportService: ExportService? = nil) {
+        if let service = exportService {
+            self.exportService = service
+        } else {
+            // Create service inline to avoid main actor issues
+            let fsManager = FileSystemManager.shared
+            let bookRepo = BookRepository()
+            self.exportService = ExportService(
+                fileSystemManager: fsManager,
+                bookRepository: bookRepo
+            )
+        }
+    }
+    
+    func loadBook(_ book: Book) {
+        self.book = book
+    }
+    
+    func export(to destinationURL: URL) async {
+        guard let book = book else { return }
+        
+        isExporting = true
+        progress = 0
+        errorMessage = nil
+        exportedURLs = []
+        showSuccessMessage = false
+        
+        let job = ExportJob(
+            bookId: book.id,
+            format: exportFormat,
+            audioFormat: audioFormat,
+            numberOfParts: numberOfParts,
+            status: .running
+        )
+        
+        do {
+            let urls = try await exportService.exportBook(
+                job,
+                to: destinationURL,
+                progressHandler: { [weak self] progress in
+                    Task { @MainActor in
+                        self?.progress = progress
+                    }
+                }
+            )
+            
+            exportedURLs = urls
+            showSuccessMessage = true
+            isExporting = false
+            
+            logger.info("Export completed: \(urls.count) files")
+        } catch {
+            errorMessage = error.localizedDescription
+            isExporting = false
+            logger.error("Export failed: \(error.localizedDescription)")
+        }
+    }
+    
+    func reset() {
+        exportFormat = .audio
+        audioFormat = .m4a
+        numberOfParts = 1
+        progress = 0
+        errorMessage = nil
+        exportedURLs = []
+        showSuccessMessage = false
+    }
+}

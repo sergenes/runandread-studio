@@ -225,7 +225,7 @@ class ExportService {
         let zipURL = destinationDir.appendingPathComponent(packageName)
         try? FileManager.default.removeItem(at: zipURL)
         
-        try FileManager.default.zipItem(at: packageDir, to: zipURL, shouldKeepParent: false)
+        try FileManager.default.zipItem(at: packageDir, to: zipURL, shouldKeepParent: true)
         
         // Clean up temp directory
         try? FileManager.default.removeItem(at: tempDir)
@@ -275,11 +275,11 @@ class ExportService {
     // MARK: - Helpers
     
     private func sanitizeFilename(_ filename: String) -> String {
-        let invalidCharacters = CharacterSet(charactersIn: ":/\\?%*|\"<>")
+        let invalidCharacters = CharacterSet(charactersIn: ":/\\?%*|\"<>").union(.whitespacesAndNewlines)
         return filename
             .components(separatedBy: invalidCharacters)
             .joined(separator: "_")
-            .trimmingCharacters(in: .whitespaces)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

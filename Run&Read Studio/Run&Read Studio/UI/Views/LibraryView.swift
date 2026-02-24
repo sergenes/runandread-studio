@@ -12,6 +12,7 @@ struct LibraryView: View {
     @StateObject var viewModel: LibraryViewModel
     @StateObject var importViewModel: ImportViewModel
     @State private var showingImporter = false
+    @State private var showingPlayer = false
     @Binding var showingDeleteConfirmation: Bool
     @Binding var bookToDelete: Book?
 
@@ -113,11 +114,20 @@ struct LibraryView: View {
                         onDelete: {
                             bookToDelete = book
                             showingDeleteConfirmation = true
+                        },
+                        onPlay: {
+                            viewModel.selectBook(book)
+                            showingPlayer = true
                         }
                     )
                 }
             }
             .padding(16)
+        }
+        .sheet(isPresented: $showingPlayer) {
+            if let selectedBook = viewModel.selectedBook {
+                PlayerView(book: selectedBook)
+            }
         }
     }
 

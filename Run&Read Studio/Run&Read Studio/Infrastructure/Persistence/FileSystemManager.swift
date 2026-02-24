@@ -93,12 +93,37 @@ class FileSystemManager {
 
         return tempDir.appendingPathComponent("segment-\(segmentId.uuidString).m4a")
     }
-    
+
+    /// Returns the path for a segment audio file given bookId and filename
+    func audioSegmentPath(bookId: BookId, filename: String) -> URL {
+        bookDirectory(for: bookId)
+            .appendingPathComponent("audio", isDirectory: true)
+            .appendingPathComponent(filename)
+    }
+
     func mergedAudioPath(for bookId: BookId) -> URL {
         let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
         return mergedDir.appendingPathComponent("audiobook.mp3")
     }
-    
+
+    /// Returns path for merged audio with format and optional part number
+    func mergedAudioPath(bookId: BookId, format: String, partNumber: Int? = nil) -> URL {
+        let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
+        try? fileManager.createDirectory(at: mergedDir, withIntermediateDirectories: true)
+
+        if let partNumber = partNumber {
+            return mergedDir.appendingPathComponent("audiobook_part\(partNumber).\(format)")
+        } else {
+            return mergedDir.appendingPathComponent("audiobook.\(format)")
+        }
+    }
+
+    func audioManifestPath(bookId: BookId) -> URL {
+        bookDirectory(for: bookId)
+            .appendingPathComponent("merged", isDirectory: true)
+            .appendingPathComponent("manifest.json")
+    }
+
     func timestampsPath(for bookId: BookId) -> URL {
         bookDirectory(for: bookId)
             .appendingPathComponent("merged", isDirectory: true)

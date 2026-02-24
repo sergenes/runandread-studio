@@ -6,22 +6,23 @@
 //
 
 import Foundation
-import Combine
 import OSLog
 
 /// Central manager for all TTS providers (both local and cloud)
-class ProviderManager: ObservableObject {
+@MainActor
+@Observable
+class ProviderManager {
     static let shared = ProviderManager()
 
     private let logger = Logger.tts
 
     // Cloud providers
-    @Published private(set) var cloudProviders: [String: TTSProviderAdapter] = [:]
+    private(set) var cloudProviders: [String: TTSProviderAdapter] = [:]
 
     // Local providers
-    @Published private(set) var localProviders: [String: LocalProviderAdapter] = [:]
+    private(set) var localProviders: [String: LocalProviderAdapter] = [:]
 
-    @Published private(set) var configurations: [String: ProviderConfiguration] = [:]
+    private(set) var configurations: [String: ProviderConfiguration] = [:]
 
     private init() {
         registerProviders()
@@ -83,7 +84,6 @@ class ProviderManager: ObservableObject {
 
     func updateConfiguration(_ configuration: ProviderConfiguration) {
         configurations[configuration.providerId] = configuration
-        objectWillChange.send()
 
         // Persist to preferences
         PreferencesManager.shared.setProviderEnabled(configuration.isEnabled, for: configuration.providerId)
@@ -136,7 +136,6 @@ class ProviderManager: ObservableObject {
             config.hasAPIKey = true
             config.validationStatus = .notValidated
             configurations[providerId] = config
-            objectWillChange.send()
         }
 
         logger.info("Saved API key for provider: \(providerId)")
@@ -151,7 +150,6 @@ class ProviderManager: ObservableObject {
             config.validationStatus = .notValidated
             config.lastValidated = nil
             configurations[providerId] = config
-            objectWillChange.send()
         }
 
         logger.info("Deleted API key for provider: \(providerId)")
@@ -175,10 +173,6 @@ class ProviderManager: ObservableObject {
             config.validationStatus = isValid ? .valid : .invalid
             config.lastValidated = Date()
             configurations[providerId] = config
-
-            await MainActor.run {
-                objectWillChange.send()
-            }
         }
 
         logger.info("Validation for \(providerId): \(isValid ? "success" : "failed")")

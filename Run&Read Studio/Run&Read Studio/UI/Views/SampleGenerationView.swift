@@ -8,14 +8,14 @@
 import SwiftUI
 
 struct SampleGenerationView: View {
-    @StateObject private var viewModel: SampleGenerationViewModel
-    @StateObject private var providerViewModel = ProviderSettingsViewModel()
+    @State private var viewModel: SampleGenerationViewModel
+    @State private var providerViewModel = ProviderSettingsViewModel()
     @Environment(\.dismiss) private var dismiss
 
     let onApplySettings: (GenerationProfile) -> Void
 
     init(book: Book, onApplySettings: @escaping (GenerationProfile) -> Void) {
-        _viewModel = StateObject(wrappedValue: SampleGenerationViewModel(book: book))
+        _viewModel = State(initialValue: SampleGenerationViewModel(book: book))
         self.onApplySettings = onApplySettings
     }
 

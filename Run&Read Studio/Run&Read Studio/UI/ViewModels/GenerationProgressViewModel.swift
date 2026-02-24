@@ -6,21 +6,21 @@
 //
 
 import Foundation
-import Combine
 import OSLog
 
 @MainActor
-class GenerationProgressViewModel: ObservableObject {
+@Observable
+class GenerationProgressViewModel {
     // MARK: - Published Properties
 
-    @Published private(set) var job: SynthesisJob?
-    @Published private(set) var isGenerating = false
-    @Published private(set) var isPaused = false
-    @Published private(set) var currentSegment: SynthesisSegment?
-    @Published private(set) var throughput: Double = 0 // chars/sec
-    @Published private(set) var estimatedRemainingTime: TimeInterval = 0
-    @Published var errorMessage: String?
-    @Published var showingJobSummary = false
+    private(set) var job: SynthesisJob?
+    private(set) var isGenerating = false
+    private(set) var isPaused = false
+    private(set) var currentSegment: SynthesisSegment?
+    private(set) var throughput: Double = 0 // chars/sec
+    private(set) var estimatedRemainingTime: TimeInterval = 0
+    var errorMessage: String?
+    var showingJobSummary = false
 
     // MARK: - Computed Properties
 
@@ -84,45 +84,41 @@ class GenerationProgressViewModel: ObservableObject {
 
     private let pipeline: GenerationPipeline
     private let logger = Logger.tts
-    private var cancellables = Set<AnyCancellable>()
+    private nonisolated(unsafe) var observationTask: Task<Void, Never>?
 
     // MARK: - Initialization
 
     init(pipeline: GenerationPipeline? = nil) {
         self.pipeline = pipeline ?? GenerationPipeline.makeDefault()
 
-        // Observe pipeline changes
-        self.pipeline.$currentJob
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] job in
-                self?.job = job
-                self?.updateGenerationState(job)
-            }
-            .store(in: &cancellables)
+        // Start observing pipeline changes
+        startObservingPipeline()
+    }
 
-        self.pipeline.$currentSegmentIndex
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] index in
-                guard let self = self, let job = self.job else { return }
-                if index < job.segments.count {
-                    self.currentSegment = job.segments[index]
+    nonisolated deinit {
+        observationTask?.cancel()
+    }
+
+    private func startObservingPipeline() {
+        observationTask = Task { @MainActor in
+            while !Task.isCancelled {
+                // Observe pipeline properties and sync them
+                self.job = pipeline.currentJob
+                self.throughput = pipeline.throughputCharsPerSecond
+                self.estimatedRemainingTime = pipeline.estimatedRemainingSeconds
+
+                if let job = self.job {
+                    let index = pipeline.currentSegmentIndex
+                    if index < job.segments.count {
+                        self.currentSegment = job.segments[index]
+                    }
+                    updateGenerationState(job)
                 }
-            }
-            .store(in: &cancellables)
 
-        self.pipeline.$throughputCharsPerSecond
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] throughput in
-                self?.throughput = throughput
+                // Poll at 60fps for smooth updates
+                try? await Task.sleep(for: .milliseconds(16))
             }
-            .store(in: &cancellables)
-
-        self.pipeline.$estimatedRemainingSeconds
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] time in
-                self?.estimatedRemainingTime = time
-            }
-            .store(in: &cancellables)
+        }
     }
 
     // MARK: - Job Control

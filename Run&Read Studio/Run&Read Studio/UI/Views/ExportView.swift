@@ -9,16 +9,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ExportView: View {
-    @StateObject private var viewModel: ExportViewModel
+    @State private var viewModel: ExportViewModel
     @Environment(\.dismiss) private var dismiss
     let book: Book
-    
+
     @State private var showingFilePicker = false
     @State private var selectedDestination: URL?
-    
+
     init(book: Book) {
         self.book = book
-        self._viewModel = StateObject(wrappedValue: ExportViewModel())
+        self._viewModel = State(initialValue: ExportViewModel())
     }
     
     var body: some View {

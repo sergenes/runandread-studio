@@ -7,7 +7,6 @@
 
 import SwiftUI
 import AVFoundation
-import Combine
 import OSLog
 
 /// Audio player component for sample playback
@@ -15,7 +14,7 @@ struct AudioPlayerView: View {
     let audioData: Data
     let title: String
 
-    @StateObject private var player = AudioPlayer()
+    @State private var player = AudioPlayer()
 
     var body: some View {
         VStack(spacing: 16) {
@@ -105,15 +104,16 @@ struct AudioPlayerView: View {
 // MARK: - Audio Player
 
 @MainActor
-class AudioPlayer: NSObject, ObservableObject {
+@Observable
+class AudioPlayer: NSObject {
     private let logger = Logger.playback
 
-    @Published var isPlaying: Bool = false
-    @Published var isReady: Bool = false
-    @Published var isLoading: Bool = false
-    @Published var currentTime: Double = 0
-    @Published var duration: Double = 0
-    @Published var errorMessage: String?
+    var isPlaying: Bool = false
+    var isReady: Bool = false
+    var isLoading: Bool = false
+    var currentTime: Double = 0
+    var duration: Double = 0
+    var errorMessage: String?
 
     private var audioPlayer: AVAudioPlayer?
     private var timer: Timer?

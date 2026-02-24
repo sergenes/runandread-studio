@@ -6,16 +6,16 @@
 //
 
 import Foundation
-import Combine
 import OSLog
 
 private let logger = Logger.ingestion
 
 @MainActor
-class ImportViewModel: ObservableObject {
-    @Published var importedDocument: ImportedDocument?
-    @Published var isImporting = false
-    @Published var errorMessage: String?
+@Observable
+class ImportViewModel {
+    var importedDocument: ImportedDocument?
+    var isImporting = false
+    var errorMessage: String?
 
     private let importService: BookImportService
 

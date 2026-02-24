@@ -8,14 +8,14 @@
 import SwiftUI
 
 struct PlayerView: View {
-    @StateObject private var viewModel: PlayerViewModel
-    @ObservedObject private var audioPlayer = AudioPlayerService.shared
+    @State private var viewModel: PlayerViewModel
+    private var audioPlayer = AudioPlayerService.shared
     @Environment(\.dismiss) private var dismiss
     let book: Book
 
     init(book: Book) {
         self.book = book
-        self._viewModel = StateObject(wrappedValue: PlayerViewModel())
+        self._viewModel = State(initialValue: PlayerViewModel())
     }
 
     var body: some View {

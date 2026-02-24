@@ -9,8 +9,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct LibraryView: View {
-    @StateObject var viewModel: LibraryViewModel
-    @StateObject var importViewModel: ImportViewModel
+    @Bindable var viewModel: LibraryViewModel
+    @Bindable var importViewModel: ImportViewModel
     @State private var showingImporter = false
     @State private var showingPlayer = false
     @Binding var showingDeleteConfirmation: Bool

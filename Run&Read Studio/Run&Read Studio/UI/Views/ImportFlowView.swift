@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ImportFlowView: View {
-    @ObservedObject var viewModel: ImportViewModel
+    @Bindable var viewModel: ImportViewModel
     let onComplete: (Book) -> Void
 
     @State private var editedTitle: String = ""

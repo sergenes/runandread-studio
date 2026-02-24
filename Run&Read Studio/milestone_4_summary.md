@@ -186,11 +186,11 @@ class AudioPlayerService: ObservableObject {
 2. **RANDR Package**:
    - ZIP archive containing audio + metadata
    - Follows reference format specification
-   - **Uses M4A format** (AAC codec - better quality and smaller size than MP3)
+   - **Uses MP3 format** (required by RANDR spec)
    - Structure: `BookName.randr`
      ```
      BookName.randr/
-       ├── audio.m4a (AAC format, no external dependencies)
+       ├── audio.mp3 (MP3 format, converted using afconvert)
        └── book.json (metadata + timestamps)
      ```
 
@@ -562,12 +562,12 @@ Output: parts[]
    - Issue: AVAssetExportSession doesn't support some audio compositions
    - Fix: Switched to AVAssetReader/AVAssetWriter pipeline for reliable export
 
-5. **ffmpeg dependency issue** (Fixed)
-   - Issue: Required external ffmpeg binary for MP3 conversion
-   - Fix: Removed MP3 conversion, using M4A (AAC) format throughout (better quality, no dependencies)
+5. **MP3 conversion dependency** (Fixed)
+   - Issue: Required external ffmpeg binary which may not be installed
+   - Fix: Using built-in macOS `afconvert` tool for MP3 conversion (no installation required)
 
 ### Current Status:
-All known issues resolved. RANDR export fully functional with M4A format (no external dependencies).
+All known issues resolved. RANDR export fully functional with proper MP3 format using built-in macOS tools.
 
 ---
 
@@ -637,13 +637,14 @@ As outlined in `milestones.md`:
 - **Audio Export**: Uses AVAssetReader/AVAssetWriter pipeline
   - Reads compressed audio and decompresses to LPCM
   - Re-encodes to AAC (M4A) with configurable quality
-  - No external dependencies (ffmpeg not required)
   - Sample rate: 44.1kHz, Bit rate: 128kbps
-- **Format Support**: M4A (AAC codec) for all exports
-  - Better quality than MP3 at same file size
-  - Native macOS support, no conversion needed
-  - Universal compatibility with modern players
-- Progress tracking during export
+- **MP3 Conversion**: Uses built-in macOS `afconvert` tool
+  - No external dependencies (afconvert is built into macOS)
+  - Converts M4A to MP3 format (128kbps) for RANDR packages
+  - Automatic cleanup of temporary files
+- **Format Support**: M4A for audio exports, MP3 for RANDR packages
+  - Background thread processing with main thread UI updates
+  - Real-time progress tracking
 - Handles long audiobooks (tested up to 10+ hours)
 - Fixed audio segment path resolution (checks job temp directory first)
 

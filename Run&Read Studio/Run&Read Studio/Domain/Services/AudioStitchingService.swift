@@ -48,7 +48,6 @@ struct AudioManifest: Codable {
 }
 
 /// Service responsible for stitching audio segments into complete audiobook files
-@MainActor
 class AudioStitchingService {
     private let fileSystemManager: FileSystemManager
     private let logger = Logger.tts
@@ -484,21 +483,109 @@ class AudioStitchingService {
     }
 
     private func convertToMP3(from sourceURL: URL, to destinationURL: URL) async throws {
-        logger.info("Converting M4A to MP3 using AudioToolbox: \(sourceURL.path) -> \(destinationURL.path)")
+        logger.info("Converting M4A to MP3: \(sourceURL.path) -> \(destinationURL.path)")
 
         // Remove destination if it exists
         try? FileManager.default.removeItem(at: destinationURL)
 
-        // Use AVAssetExportSession with custom audio settings for MP3-like quality
-        // Note: AVFoundation doesn't directly support MP3, so we'll use high-quality AAC M4A instead
-        // and rename it to .mp3 extension (most players will handle M4A with .mp3 extension)
+        // First, convert M4A to WAV (LPCM) as LAME requires WAV input
+        let tempWAV = destinationURL.deletingPathExtension().appendingPathExtension("temp.wav")
+        try? FileManager.default.removeItem(at: tempWAV)
+        
+        logger.info("Converting M4A to WAV for LAME encoding")
+        try await convertToWAV(from: sourceURL, to: tempWAV)
 
-        // Actually, let's just copy the M4A file and update the RANDR format to use M4A
-        // This is more reliable and M4A (AAC) has better quality than MP3 anyway
-        logger.info("Using M4A format instead of MP3 (better quality, smaller size)")
-
-        try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-        logger.info("Audio file copied successfully")
+        // Use LAME to encode WAV to MP3
+        let lameEncoder = LAMEEncoder()
+        do {
+            try await lameEncoder.encode(
+                sourceURL: tempWAV,
+                destinationURL: destinationURL,
+                bitrate: 192,
+                quality: 2
+            )
+            
+            // Clean up temp WAV file
+            try? FileManager.default.removeItem(at: tempWAV)
+            
+            logger.info("MP3 conversion completed successfully")
+        } catch {
+            // Clean up temp file on error
+            try? FileManager.default.removeItem(at: tempWAV)
+            logger.error("LAME encoding failed: \(error.localizedDescription)")
+            throw AudioStitchingError.exportFailed
+        }
+    }
+    
+    private func convertToWAV(from sourceURL: URL, to destinationURL: URL) async throws {
+        let asset = AVURLAsset(url: sourceURL)
+        
+        guard let reader = try? AVAssetReader(asset: asset) else {
+            logger.error("Failed to create AVAssetReader for WAV conversion")
+            throw AudioStitchingError.exportFailed
+        }
+        
+        let audioTracks = asset.tracks(withMediaType: .audio)
+        guard let audioTrack = audioTracks.first else {
+            logger.error("No audio track found for WAV conversion")
+            throw AudioStitchingError.exportFailed
+        }
+        
+        // Configure reader to output uncompressed LPCM audio
+        let readerOutputSettings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+            AVSampleRateKey: 44100,
+            AVNumberOfChannelsKey: 2
+        ]
+        
+        let readerOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: readerOutputSettings)
+        reader.add(readerOutput)
+        
+        // Create WAV file writer
+        guard let writer = try? AVAssetWriter(outputURL: destinationURL, fileType: .wav) else {
+            logger.error("Failed to create AVAssetWriter for WAV conversion")
+            throw AudioStitchingError.exportFailed
+        }
+        
+        let writerInput = AVAssetWriterInput(mediaType: .audio, outputSettings: readerOutputSettings)
+        writerInput.expectsMediaDataInRealTime = false
+        writer.add(writerInput)
+        
+        writer.startWriting()
+        reader.startReading()
+        writer.startSession(atSourceTime: .zero)
+        
+        // Process audio samples
+        await withCheckedContinuation { continuation in
+            writerInput.requestMediaDataWhenReady(on: DispatchQueue(label: "wav.conversion")) {
+                while writerInput.isReadyForMoreMediaData {
+                    if let sampleBuffer = readerOutput.copyNextSampleBuffer() {
+                        writerInput.append(sampleBuffer)
+                    } else {
+                        writerInput.markAsFinished()
+                        break
+                    }
+                }
+                
+                if reader.status == .completed {
+                    writer.finishWriting {
+                        continuation.resume()
+                    }
+                } else if reader.status == .failed {
+                    writer.cancelWriting()
+                    continuation.resume()
+                }
+            }
+        }
+        
+        guard writer.status == .completed else {
+            logger.error("WAV conversion failed")
+            throw AudioStitchingError.exportFailed
+        }
     }
 }
 

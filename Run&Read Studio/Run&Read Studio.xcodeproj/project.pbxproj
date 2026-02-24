@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1E2E37212F4CCB20004180C6 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 1E2E37202F4CCB20004180C6 /* ZIPFoundation */; };
+		1E2E37262F4D1B9A004180C6 /* SwiftLAME in Frameworks */ = {isa = PBXBuildFile; productRef = 1E2E37252F4D1B9A004180C6 /* SwiftLAME */; };
 		1EC38A472F47F2B800A8CE3A /* EPUBKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1EC38A462F47F2B800A8CE3A /* EPUBKit */; };
 		1EC38A4A2F47F2D700A8CE3A /* SwiftSoup in Frameworks */ = {isa = PBXBuildFile; productRef = 1EC38A492F47F2D700A8CE3A /* SwiftSoup */; };
 /* End PBXBuildFile section */
@@ -30,6 +31,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1EC38A472F47F2B800A8CE3A /* EPUBKit in Frameworks */,
+				1E2E37262F4D1B9A004180C6 /* SwiftLAME in Frameworks */,
 				1EC38A4A2F47F2D700A8CE3A /* SwiftSoup in Frameworks */,
 				1E2E37212F4CCB20004180C6 /* ZIPFoundation in Frameworks */,
 			);
@@ -77,6 +79,7 @@
 				1EC38A462F47F2B800A8CE3A /* EPUBKit */,
 				1EC38A492F47F2D700A8CE3A /* SwiftSoup */,
 				1E2E37202F4CCB20004180C6 /* ZIPFoundation */,
+				1E2E37252F4D1B9A004180C6 /* SwiftLAME */,
 			);
 			productName = "Run&Read Studio";
 			productReference = 1E7F736A2F44C05300E00F60 /* Run&Read Studio.app */;
@@ -110,6 +113,7 @@
 				1EC38A452F47F2B800A8CE3A /* XCRemoteSwiftPackageReference "EPUBKit" */,
 				1EC38A482F47F2D700A8CE3A /* XCRemoteSwiftPackageReference "SwiftSoup" */,
 				1E2E371F2F4CCB20004180C6 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				1E2E37242F4D1B9A004180C6 /* XCRemoteSwiftPackageReference "SwiftLAME" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1E7F736B2F44C05300E00F60 /* Products */;
@@ -388,6 +392,14 @@
 				minimumVersion = 0.9.20;
 			};
 		};
+		1E2E37242F4D1B9A004180C6 /* XCRemoteSwiftPackageReference "SwiftLAME" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/hidden-spectrum/SwiftLAME";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.1.0;
+			};
+		};
 		1EC38A452F47F2B800A8CE3A /* XCRemoteSwiftPackageReference "EPUBKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/witekbobrowski/EPUBKit.git";
@@ -411,6 +423,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 1E2E371F2F4CCB20004180C6 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
 			productName = ZIPFoundation;
+		};
+		1E2E37252F4D1B9A004180C6 /* SwiftLAME */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1E2E37242F4D1B9A004180C6 /* XCRemoteSwiftPackageReference "SwiftLAME" */;
+			productName = SwiftLAME;
 		};
 		1EC38A462F47F2B800A8CE3A /* EPUBKit */ = {
 			isa = XCSwiftPackageProductDependency;

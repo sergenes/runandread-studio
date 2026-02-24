@@ -115,15 +115,22 @@ class ExportViewModel: ObservableObject {
         }
 
         do {
-            let urls = try await exportService.exportBook(
-                job,
-                to: destinationURL,
-                progressHandler: { [weak self] progress in
-                    Task { @MainActor in
-                        self?.progress = progress
+            // Run export on background thread, but update UI on main thread
+            let urls = try await Task.detached(priority: .userInitiated) { [weak self] in
+                try await self?.exportService.exportBook(
+                    job,
+                    to: destinationURL,
+                    progressHandler: { progress in
+                        Task { @MainActor [weak self] in
+                            self?.progress = progress
+                        }
                     }
-                }
-            )
+                )
+            }.value
+
+            guard let urls = urls else {
+                throw ExportError.exportFailed("Export failed")
+            }
 
             exportedURLs = urls
             showSuccessMessage = true

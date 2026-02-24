@@ -9,7 +9,6 @@ import Foundation
 import ZIPFoundation
 import OSLog
 
-@MainActor
 class ExportService {
     private let fileSystemManager: FileSystemManager
     private let bookRepository: BookRepository
@@ -130,7 +129,7 @@ class ExportService {
         let book = try bookRepository.load(bookId: job.bookId)
         let baseFilename = sanitizeFilename(book.title)
 
-        // Stitch audio if needed - RANDR format uses m4a (better quality than mp3)
+        // Stitch audio if needed - RANDR format requires MP3
         let manifestPath = fileSystemManager.audioManifestPath(bookId: job.bookId)
         var audioURLs: [(URL, AudioManifest, Int)]
 
@@ -138,7 +137,7 @@ class ExportService {
             audioURLs = try await stitchingService.stitchBookInParts(
                 bookId: job.bookId,
                 numberOfParts: job.numberOfParts,
-                outputFormat: .m4a, // RANDR uses m4a for better quality
+                outputFormat: .mp3, // RANDR requires MP3 format
                 progressHandler: { progress in
                     progressHandler?(progress * 0.7) // Reserve 30% for packaging
                 }
@@ -146,7 +145,7 @@ class ExportService {
         } else {
             let (audioURL, manifest) = try await stitchingService.stitchBook(
                 bookId: job.bookId,
-                outputFormat: .m4a, // RANDR uses m4a for better quality
+                outputFormat: .mp3, // RANDR requires MP3 format
                 progressHandler: { progress in
                     progressHandler?(progress * 0.7)
                 }
@@ -199,8 +198,8 @@ class ExportService {
         
         try FileManager.default.createDirectory(at: packageDir, withIntermediateDirectories: true)
 
-        // Copy audio file - RANDR uses audio.m4a (AAC format, better quality than MP3)
-        let audioDestURL = packageDir.appendingPathComponent("audio.m4a")
+        // Copy audio file - RANDR format requires audio.mp3
+        let audioDestURL = packageDir.appendingPathComponent("audio.mp3")
         try FileManager.default.copyItem(at: audioURL, to: audioDestURL)
 
         // Load synthesis job to get TTS configuration

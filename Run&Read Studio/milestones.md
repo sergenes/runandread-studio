@@ -9,7 +9,7 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 **Goal**: Establish technical foundation, domain model, and project structure.
 
 ### Tasks
-- [ ] Set up Xcode project with SwiftUI + MVVM + Combine architecture
+- [ ] Set up Xcode project with SwiftUI + MVVM + Swift Concurrency architecture
 - [ ] **Data persistence strategy** (decided):
   - **No SwiftData or Core Data**
   - UserDefaults for UI state and preferences
@@ -517,6 +517,44 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 - Export to concatenated .m4a, mp3, and randr formats
 - Library view shows playback controls when selected
 - Audio stitching with timestamped manifest
+
+---
+
+## Milestone 4.1: Swift Concurrency Refactor (Remove Combine)
+
+**Goal**: Replace Combine usage with Swift Concurrency (async/await) + Observation (`@Observable`) while keeping all existing behavior unchanged.
+
+**Reference plan**: `m4_1_refactoring.md`
+
+### Tasks
+- [ ] Inventory Combine usage and decide migrations:
+  - `ObservableObject` + `@Published`
+  - `AnyCancellable` storage
+  - `.sink`/`.debounce` pipelines
+  - manual `objectWillChange.send()`
+- [ ] Migrate services to Observation / async sequences:
+  - `ProviderManager`
+  - `GenerationPipeline`
+  - `AudioPlayerService`
+- [ ] Migrate ViewModels and component helpers off Combine.
+- [ ] Replace progress/event wiring with `AsyncStream` (or shared `@Observable` state) and task cancellation.
+- [ ] Update SwiftUI views to bind via Observation patterns (replace `@StateObject`/`@ObservedObject` where needed).
+- [ ] Remove all `import Combine` from the app target.
+- [ ] Regression testing pass (manual):
+  - Library (load/select/search/sort/persist)
+  - Provider settings (local vs cloud, API keys, validation)
+  - Sample generation + sample playback
+  - Generation (start/pause/resume/cancel, progress/ETA)
+  - Playback (seek/chapters/bookmarks/persistence)
+  - Export (m4a/mp3/randr + splitting)
+
+### Guardrails
+- [ ] All existing features work exactly as they do now (no behavior changes).
+- [ ] If bugs/discrepancies/improvements are discovered during refactor, ask for confirmation before changing behavior.
+
+### Deliverables
+- App builds and runs with no Combine usage in app code.
+- All Milestone 0-4 features behave the same as before the refactor.
 
 ---
 

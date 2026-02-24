@@ -19,11 +19,13 @@ class LAMEEncoder {
     ///   - destinationURL: Path to output MP3 file
     ///   - bitrate: MP3 bitrate in kbps (default: 192)
     ///   - quality: LAME quality setting 0-9, where 0 is best (default: 2)
+    ///   - progressHandler: Optional handler for progress updates (0.0 to 1.0)
     func encode(
         sourceURL: URL,
         destinationURL: URL,
         bitrate: Int = 192,
-        quality: Int = 2
+        quality: Int = 2,
+        progressHandler: ((Double) -> Void)? = nil
     ) async throws {
         logger.info("Encoding MP3 using SwiftLAME: \(sourceURL.path) -> \(destinationURL.path)")
 
@@ -40,7 +42,25 @@ class LAMEEncoder {
                 configuration: configuration,
                 destinationUrl: destinationURL
             )
+            
+            // Set up a periodic progress update during encoding
+            // Since SwiftLameEncoder doesn't have a progress callback, we'll use a timer
+            // to provide updates so the UI doesn't look frozen.
+            let progressTask = Task {
+                var progress = 0.0
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 500_000_000) // 0.5s
+                    if progress < 0.95 {
+                        progress += 0.02
+                        progressHandler?(progress)
+                    }
+                }
+            }
+
             try await encoder.encode(priority: .userInitiated)
+            progressTask.cancel()
+            
+            progressHandler?(1.0)
             logger.info("LAME encoding completed successfully")
         } catch {
             logger.error("SwiftLAME failed: \(String(describing: error))")

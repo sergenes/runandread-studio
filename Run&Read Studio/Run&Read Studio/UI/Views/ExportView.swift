@@ -249,24 +249,45 @@ struct ExportView: View {
     // MARK: - Exporting
     
     private var exportingView: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 32) {
             Spacer()
             
-            ProgressView(value: viewModel.progress) {
-                Text("Exporting...")
-                    .font(.headline)
+            VStack(spacing: 12) {
+                ProgressView(value: viewModel.progress) {
+                    Text("Total Progress")
+                        .font(.headline)
+                }
+                .progressViewStyle(.linear)
+                
+                Text("\(Int(viewModel.progress * 100))%")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundColor(.secondary)
             }
-            .progressViewStyle(.linear)
             .frame(maxWidth: 400)
             
-            Text("\(Int(viewModel.progress * 100))%")
-                .font(.title3)
-                .fontWeight(.medium)
-                .foregroundColor(.secondary)
+            if let subTitle = viewModel.subProgressTitle {
+                VStack(spacing: 12) {
+                    ProgressView(value: viewModel.subProgress) {
+                        Text(subTitle)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    .progressViewStyle(.linear)
+                    .tint(.secondary)
+                    
+                    Text("\(Int(viewModel.subProgress * 100))%")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: 350)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
             
             Spacer()
         }
         .padding()
+        .animation(.default, value: viewModel.subProgressTitle)
     }
     
     // MARK: - Success

@@ -159,7 +159,7 @@ class AudioStitchingService {
             
             // Report progress
             let progress = Double(index + 1) / Double(sortedSegments.count)
-            progressHandler?(progress * 0.9) // Reserve last 10% for export
+            progressHandler?(progress * 0.05) // Metadata stitching is fast, give it 5%
         }
         
         // Export merged audio
@@ -173,7 +173,7 @@ class AudioStitchingService {
             to: outputURL,
             format: outputFormat,
             progressHandler: { exportProgress in
-                progressHandler?(0.9 + exportProgress * 0.1)
+                progressHandler?(0.05 + exportProgress * 0.95) // Audio processing is 95%
             }
         )
         
@@ -341,7 +341,7 @@ class AudioStitchingService {
             currentTime = CMTimeAdd(currentTime, duration)
             
             let progress = Double(index + 1) / Double(segments.count)
-            progressHandler?(progress * 0.9)
+            progressHandler?(progress * 0.05)
         }
         
         // Export with part number in filename
@@ -356,7 +356,7 @@ class AudioStitchingService {
             to: outputURL,
             format: outputFormat,
             progressHandler: { exportProgress in
-                progressHandler?(0.9 + exportProgress * 0.1)
+                progressHandler?(0.05 + exportProgress * 0.95)
             }
         )
         
@@ -437,13 +437,30 @@ class AudioStitchingService {
         writer.startSession(atSourceTime: .zero)
 
         // Process audio samples
+        let duration = composition.duration.seconds
         await withCheckedContinuation { continuation in
             writerInput.requestMediaDataWhenReady(on: DispatchQueue(label: "audio.processing")) {
                 while writerInput.isReadyForMoreMediaData {
                     if let sampleBuffer = readerOutput.copyNextSampleBuffer() {
                         writerInput.append(sampleBuffer)
+                        
+                        // Update progress
+                        if duration > 0 {
+                            let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                            let progress = presentationTime.seconds / duration
+                            if format == .mp3 {
+                                progressHandler?(progress * 0.6) // AAC export is 60% of MP3 export process
+                            } else {
+                                progressHandler?(progress)
+                            }
+                        }
                     } else {
                         writerInput.markAsFinished()
+                        if format == .mp3 {
+                            progressHandler?(0.6)
+                        } else {
+                            progressHandler?(1.0)
+                        }
                         break
                     }
                 }
@@ -469,12 +486,14 @@ class AudioStitchingService {
             throw AudioStitchingError.exportFailed
         }
 
-        logger.info("Export completed successfully")
-        progressHandler?(0.9)
-
-        // If MP3 was requested, convert the M4A to MP3 using ffmpeg
+        // If MP3 was requested, convert the M4A to MP3
         if format == .mp3 {
-            try await convertToMP3(from: actualOutputURL, to: outputURL)
+            try await convertToMP3(from: actualOutputURL, to: outputURL, progressHandler: { progress in
+                // Relate conversion progress (0.6 to 1.0 range)
+                // WAV: 0.6 to 0.75 (15%)
+                // MP3: 0.75 to 1.0 (25%)
+                progressHandler?(0.6 + (progress * 0.4))
+            })
             // Clean up temporary M4A file
             try? FileManager.default.removeItem(at: actualOutputURL)
         }
@@ -482,7 +501,7 @@ class AudioStitchingService {
         progressHandler?(1.0)
     }
 
-    private func convertToMP3(from sourceURL: URL, to destinationURL: URL) async throws {
+    private func convertToMP3(from sourceURL: URL, to destinationURL: URL, progressHandler: ((Double) -> Void)? = nil) async throws {
         logger.info("Converting M4A to MP3: \(sourceURL.path) -> \(destinationURL.path)")
 
         // Remove destination if it exists
@@ -493,7 +512,9 @@ class AudioStitchingService {
         try? FileManager.default.removeItem(at: tempWAV)
         
         logger.info("Converting M4A to WAV for LAME encoding")
-        try await convertToWAV(from: sourceURL, to: tempWAV)
+        try await convertToWAV(from: sourceURL, to: tempWAV, progressHandler: { progress in
+            progressHandler?(progress * 0.375) // 0.375 * 0.4 = 0.15 (15% of total export process)
+        })
 
         // Use LAME to encode WAV to MP3
         let lameEncoder = LAMEEncoder()
@@ -502,7 +523,10 @@ class AudioStitchingService {
                 sourceURL: tempWAV,
                 destinationURL: destinationURL,
                 bitrate: 192,
-                quality: 2
+                quality: 2,
+                progressHandler: { progress in
+                    progressHandler?(0.375 + progress * 0.625) // 0.625 * 0.4 = 0.25 (25% of total export process)
+                }
             )
             
             // Clean up temp WAV file
@@ -517,8 +541,12 @@ class AudioStitchingService {
         }
     }
     
-    private func convertToWAV(from sourceURL: URL, to destinationURL: URL) async throws {
+    private func convertToWAV(from sourceURL: URL, to destinationURL: URL, progressHandler: ((Double) -> Void)? = nil) async throws {
         let asset = AVURLAsset(url: sourceURL)
+        
+        // Load duration to track progress
+        let duration = try? await asset.load(.duration)
+        let durationSeconds = duration?.seconds ?? 0
         
         guard let reader = try? AVAssetReader(asset: asset) else {
             logger.error("Failed to create AVAssetReader for WAV conversion")
@@ -565,8 +593,16 @@ class AudioStitchingService {
                 while writerInput.isReadyForMoreMediaData {
                     if let sampleBuffer = readerOutput.copyNextSampleBuffer() {
                         writerInput.append(sampleBuffer)
+                        
+                        // Update progress
+                        if durationSeconds > 0 {
+                            let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                            let progress = presentationTime.seconds / durationSeconds
+                            progressHandler?(progress * 0.95) // First 95% is WAV conversion
+                        }
                     } else {
                         writerInput.markAsFinished()
+                        progressHandler?(1.0) // Finished WAV conversion
                         break
                     }
                 }

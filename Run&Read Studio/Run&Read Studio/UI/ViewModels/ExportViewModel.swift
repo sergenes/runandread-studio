@@ -17,6 +17,8 @@ class ExportViewModel: ObservableObject {
     @Published var numberOfParts: Int = 1
     @Published var isExporting = false
     @Published var progress: Double = 0
+    @Published var subProgress: Double = 0
+    @Published var subProgressTitle: String?
     @Published var errorMessage: String?
     @Published var exportedURLs: [URL] = []
     @Published var showSuccessMessage = false
@@ -123,6 +125,30 @@ class ExportViewModel: ObservableObject {
                     progressHandler: { progress in
                         Task { @MainActor [weak self] in
                             self?.progress = progress
+                            
+                            // Update sub-progress title based on overall progress
+                            if progress >= 0.999 {
+                                self?.subProgressTitle = "Done"
+                                self?.subProgress = 1.0
+                            } else if progress > 0.7625 && job.audioFormat == .mp3 {
+                                // Threshold for MP3: 0.05 + 0.95 * 0.75 = 0.7625
+                                self?.subProgressTitle = "Encoding MP3..."
+                                self?.subProgress = (progress - 0.7625) / (1.0 - 0.7625)
+                            } else if progress > 0.62 && job.audioFormat == .mp3 {
+                                // Threshold for WAV: 0.05 + 0.95 * 0.6 = 0.62
+                                self?.subProgressTitle = "Converting to WAV..."
+                                self?.subProgress = (progress - 0.62) / (0.7625 - 0.62)
+                            } else if progress > 0.7 && job.format == .randr {
+                                self?.subProgressTitle = "Packaging RANDR..."
+                                self?.subProgress = (progress - 0.7) / 0.3
+                            } else if progress > 0.05 {
+                                self?.subProgressTitle = "Exporting AAC..."
+                                let aacEnd = job.audioFormat == .mp3 ? 0.62 : 1.0
+                                self?.subProgress = (progress - 0.05) / (aacEnd - 0.05)
+                            } else {
+                                self?.subProgressTitle = "Stitching audio..."
+                                self?.subProgress = progress / 0.05
+                            }
                         }
                     }
                 )
@@ -149,6 +175,8 @@ class ExportViewModel: ObservableObject {
         audioFormat = .m4a
         numberOfParts = 1
         progress = 0
+        subProgress = 0
+        subProgressTitle = nil
         errorMessage = nil
         exportedURLs = []
         showSuccessMessage = false

@@ -163,6 +163,10 @@ class ExportService {
         var exportedURLs: [URL] = []
 
         for (audioURL, manifest, partNumber) in audioURLs {
+            // Update progress for each package starting from 0.7
+            let packageStartIndex = Double(partNumber - 1) / Double(audioURLs.count)
+            let packageProgressScale = 1.0 / Double(audioURLs.count)
+            
             let randrURL = try createRANDRPackage(
                 book: book,
                 audioURL: audioURL,

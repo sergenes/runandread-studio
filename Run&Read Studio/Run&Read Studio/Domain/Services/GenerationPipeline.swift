@@ -388,14 +388,25 @@ class GenerationPipeline {
         voiceId: String,
         settings: [String: String]
     ) async throws -> URL {
-        // Determine output path
-        let outputURL = fileSystemManager.audioSegmentPath(
-            for: segment.jobId,
-            segmentId: segment.id
-        )
+        let isLocalProvider = providerManager.isLocalProvider(providerId)
+
+        // Determine output path. The file extension must match the actual bytes we write,
+        // otherwise AVFoundation may fail to load the audio later (stitching/export).
+        let outputURL: URL
+        if isLocalProvider {
+            outputURL = fileSystemManager.audioSegmentPath(for: segment.jobId, segmentId: segment.id, fileExtension: "m4a")
+        } else {
+            let ext: String
+            if providerId == "openai" {
+                ext = (settings["response_format"] ?? "mp3").lowercased()
+            } else {
+                ext = "mp3"
+            }
+            outputURL = fileSystemManager.audioSegmentPath(for: segment.jobId, segmentId: segment.id, fileExtension: ext)
+        }
 
         // Route to appropriate provider
-        if providerManager.isLocalProvider(providerId) {
+        if isLocalProvider {
             return try await synthesizeWithLocalProvider(
                 segment: segment,
                 providerId: providerId,

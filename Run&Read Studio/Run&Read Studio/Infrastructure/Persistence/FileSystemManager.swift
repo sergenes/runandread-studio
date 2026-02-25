@@ -81,17 +81,27 @@ class FileSystemManager {
             .appendingPathComponent("segment-\(segmentId.uuidString).mp3")
     }
 
-    func audioSegmentPath(for jobId: UUID, segmentId: UUID) -> URL {
-        // For M3, we'll store segments in a temp directory with jobId
-        // In M4, we'll move them to the book directory after job completion
+    private func jobDirectory(for jobId: UUID) -> URL {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("Run&Read Studio", isDirectory: true)
             .appendingPathComponent("jobs", isDirectory: true)
             .appendingPathComponent(jobId.uuidString, isDirectory: true)
 
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        return tempDir
+    }
 
-        return tempDir.appendingPathComponent("segment-\(segmentId.uuidString).m4a")
+    func jobAudioFilePath(for jobId: UUID, filename: String) -> URL {
+        jobDirectory(for: jobId).appendingPathComponent(filename)
+    }
+
+    func audioSegmentPath(for jobId: UUID, segmentId: UUID, fileExtension: String) -> URL {
+        jobDirectory(for: jobId).appendingPathComponent("segment-\(segmentId.uuidString).\(fileExtension)")
+    }
+
+    func audioSegmentPath(for jobId: UUID, segmentId: UUID) -> URL {
+        // Backwards-compatible default. Local Apple TTS writes M4A.
+        audioSegmentPath(for: jobId, segmentId: segmentId, fileExtension: "m4a")
     }
 
     /// Returns the path for a segment audio file given bookId and filename

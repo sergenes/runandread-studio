@@ -7,21 +7,21 @@
 
 import Foundation
 import OSLog
-import Combine
 
 @MainActor
-class ExportViewModel: ObservableObject {
-    @Published var book: Book?
-    @Published var exportFormat: ExportJob.ExportFormat = .audio
-    @Published var audioFormat: ExportAudioFormat = .m4a
-    @Published var numberOfParts: Int = 1
-    @Published var isExporting = false
-    @Published var progress: Double = 0
-    @Published var subProgress: Double = 0
-    @Published var subProgressTitle: String?
-    @Published var errorMessage: String?
-    @Published var exportedURLs: [URL] = []
-    @Published var showSuccessMessage = false
+@Observable
+class ExportViewModel {
+    var book: Book?
+    var exportFormat: ExportJob.ExportFormat = .audio
+    var audioFormat: ExportAudioFormat = .m4a
+    var numberOfParts: Int = 1
+    var isExporting = false
+    var progress: Double = 0
+    var subProgress: Double = 0
+    var subProgressTitle: String?
+    var errorMessage: String?
+    var exportedURLs: [URL] = []
+    var showSuccessMessage = false
 
     private let exportService: ExportService
     private let logger = Logger.export

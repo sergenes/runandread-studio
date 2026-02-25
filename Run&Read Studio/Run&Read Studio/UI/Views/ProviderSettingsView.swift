@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ProviderSettingsView: View {
-    @StateObject private var viewModel = ProviderSettingsViewModel()
+    @State private var viewModel = ProviderSettingsViewModel()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

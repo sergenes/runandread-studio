@@ -7,17 +7,17 @@
 
 import Foundation
 import AVFoundation
-import Combine
 import OSLog
 
 @MainActor
-class PagePlaybackViewModel: ObservableObject {
+@Observable
+class PagePlaybackViewModel {
     // MARK: - Published Properties
-    
-    @Published private(set) var isPlaying = false
-    @Published private(set) var currentSegmentId: UUID?
-    @Published private(set) var playbackProgress: Double = 0.0 // 0.0 to 1.0
-    @Published var errorMessage: String?
+
+    private(set) var isPlaying = false
+    private(set) var currentSegmentId: UUID?
+    private(set) var playbackProgress: Double = 0.0 // 0.0 to 1.0
+    var errorMessage: String?
     
     // MARK: - Dependencies
     

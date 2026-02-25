@@ -7,17 +7,17 @@
 
 import Foundation
 import OSLog
-import Combine
 
 /// Orchestrates the full audiobook generation pipeline with pause/resume capability
 @MainActor
-class GenerationPipeline: ObservableObject {
+@Observable
+class GenerationPipeline {
     // MARK: - Published Properties
 
-    @Published private(set) var currentJob: SynthesisJob?
-    @Published private(set) var currentSegmentIndex: Int = 0
-    @Published private(set) var throughputCharsPerSecond: Double = 0
-    @Published private(set) var estimatedRemainingSeconds: TimeInterval = 0
+    private(set) var currentJob: SynthesisJob?
+    private(set) var currentSegmentIndex: Int = 0
+    private(set) var throughputCharsPerSecond: Double = 0
+    private(set) var estimatedRemainingSeconds: TimeInterval = 0
 
     // MARK: - Dependencies
 

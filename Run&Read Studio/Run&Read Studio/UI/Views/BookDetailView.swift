@@ -481,7 +481,7 @@ private struct PageCard: View {
     let isExpanded: Bool
     let onTap: () -> Void
 
-    @StateObject private var playbackViewModel = PagePlaybackViewModel()
+    @State private var playbackViewModel = PagePlaybackViewModel()
     @State private var pageAudioStatus: PageAudioStatus?
 
     var body: some View {

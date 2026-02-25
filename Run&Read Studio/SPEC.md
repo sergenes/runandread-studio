@@ -1,6 +1,6 @@
 # Run&Read Studio (macOS) — High-Level Product + Architecture Plan
 
-Goal: a macOS SwiftUI app (MVVM + Combine) that lets users import `EPUB`, `PDF`, or `TXT` and create audiobooks using **built-in local TTS** (Apple's AVSpeechSynthesizer - free, offline, no API keys required) as the default option, with optional premium cloud providers (OpenAI, ElevenLabs, etc.) for higher quality. Includes sampling, cost/time estimation, resumable generation, playback, and export (`mp3` + `randr`).
+Goal: a macOS SwiftUI app (MVVM + Swift Concurrency) that lets users import `EPUB`, `PDF`, or `TXT` and create audiobooks using **built-in local TTS** (Apple's AVSpeechSynthesizer - free, offline, no API keys required) as the default option, with optional premium cloud providers (OpenAI, ElevenLabs, etc.) for higher quality. Includes sampling, cost/time estimation, resumable generation, playback, and export (`mp3` + `randr`).
 
 Non-goals (v1): editing text like a full ebook editor, full DAW features, cloud sync/multi-device, social sharing, advanced local models (MLX-Audio reserved for v2).
 
@@ -46,17 +46,15 @@ Non-goals (v1): editing text like a full ebook editor, full DAW features, cloud 
 
 ### Layers
 - **UI (SwiftUI)**: screens, navigation, accessibility, user interaction.
-- **Presentation (MVVM + Combine)**: ViewModels, state, bindings, UI-friendly models.
+- **Presentation (MVVM + Swift Concurrency)**: ViewModels, state, bindings, UI-friendly models.
 - **Application Layer**: use cases / orchestration (import, sample, estimate, generate, pause/resume, export).
 - **Domain Layer (DDD)**: entities/value objects, domain services, policies/state machines.
 - **Infrastructure**: persistence, file storage, TTS provider adapters, audio encoding, telemetry/logging.
 
 ### Concurrency model
-- Use structured concurrency (`async/await`) for operations.
-- Use Combine for:
-  - UI state streams
-  - progress updates
-  - cancellation/pause signals bridging to async tasks
+- Use structured concurrency (`async/await`) end-to-end for operations and orchestration.
+- Use Observation (`@Observable`) for UI-facing state; keep UI mutations on `@MainActor`.
+- Model progress/events as `AsyncSequence` (e.g., `AsyncStream`) and task cancellation (pause/resume/cancel).
 
 ---
 
@@ -476,7 +474,7 @@ Books/
 
 ---
 
-## 13) ViewModel Plan (MVVM + Combine)
+## 13) ViewModel Plan (MVVM + Swift Concurrency)
 
 Guideline: ViewModels depend on use cases; use cases depend on domain/infrastructure via protocols.
 
@@ -489,11 +487,12 @@ Suggested ViewModels:
 - `PlayerViewModel` (playback session, bookmarking)
 - `ExportViewModel` (artifact creation and status)
 
-Combine usage:
-- Progress publisher from job runner → ViewModels.
-- Persisted state changes → UI refresh.
+Concurrency patterns:
+- UI state via `@Observable` view models (`@MainActor`).
+- Progress/events via `AsyncStream` (or other `AsyncSequence`) consumed in `Task`s.
+- Debounce/throttle via task cancellation + `Task.sleep`.
 
----
+--- 
 
 ## 14) `randr` Format (v1)
 
@@ -722,4 +721,3 @@ When previewing views that require ViewModels:
 - **State exploration**: Easily test all component states
 - **Documentation**: Previews serve as living documentation
 - **Regression prevention**: Visual bugs are caught early
-

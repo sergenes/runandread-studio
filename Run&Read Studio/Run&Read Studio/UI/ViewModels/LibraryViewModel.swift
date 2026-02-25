@@ -6,19 +6,19 @@
 //
 
 import Foundation
-import Combine
 import OSLog
 
 private let logger = Logger.app
 
 @MainActor
-class LibraryViewModel: ObservableObject {
-    @Published var books: [Book] = []
-    @Published var selectedBook: Book?
-    @Published var isLoading = false
-    @Published var searchText = ""
-    @Published var sortOrder: SortOrder = .importDateDescending
-    @Published var errorMessage: String?
+@Observable
+class LibraryViewModel {
+    var books: [Book] = []
+    var selectedBook: Book?
+    var isLoading = false
+    var searchText = ""
+    var sortOrder: SortOrder = .importDateDescending
+    var errorMessage: String?
 
     enum SortOrder {
         case titleAscending
@@ -29,7 +29,7 @@ class LibraryViewModel: ObservableObject {
 
     private let indexingService: LibraryIndexingService
     private let preferencesManager: PreferencesManager
-    private var cancellables = Set<AnyCancellable>()
+    private var searchDebounceTask: Task<Void, Never>?
 
     init(indexingService: LibraryIndexingService, preferencesManager: PreferencesManager) {
         self.indexingService = indexingService
@@ -39,29 +39,25 @@ class LibraryViewModel: ObservableObject {
         if let savedOrder = SortOrder(from: preferencesManager.librarySortOrder) {
             self.sortOrder = savedOrder
         }
-
-        // Set up search and sort publishers
-        setupPublishers()
     }
 
-    private func setupPublishers() {
-        // Debounce search text
-        $searchText
-            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
+    /// Called when searchText changes to trigger debounced update
+    func searchTextDidChange() {
+        searchDebounceTask?.cancel()
+        searchDebounceTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled {
+                // Trigger UI update by accessing a property
+                _ = self.filteredAndSortedBooks
             }
-            .store(in: &cancellables)
+        }
+    }
 
-        // Save sort order changes
-        $sortOrder
-            .dropFirst()
-            .sink { [weak self] order in
-                if let prefsOrder = order.toLibrarySortOrder() {
-                    self?.preferencesManager.librarySortOrder = prefsOrder
-                }
-            }
-            .store(in: &cancellables)
+    /// Called when sort order changes to save preferences
+    func sortOrderDidChange() {
+        if let prefsOrder = sortOrder.toLibrarySortOrder() {
+            preferencesManager.librarySortOrder = prefsOrder
+        }
     }
 
     var filteredAndSortedBooks: [Book] {

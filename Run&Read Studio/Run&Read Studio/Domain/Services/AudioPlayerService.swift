@@ -7,22 +7,22 @@
 
 import Foundation
 import AVFoundation
-import Combine
 import OSLog
 
 /// Service for playing merged audiobook files with chapter navigation
 @MainActor
-class AudioPlayerService: NSObject, ObservableObject {
+@Observable
+class AudioPlayerService: NSObject {
     static let shared = AudioPlayerService()
-    
+
     // MARK: - Published State
-    
-    @Published var isPlaying = false
-    @Published var currentTime: TimeInterval = 0
-    @Published var duration: TimeInterval = 0
-    @Published var playbackRate: Double = 1.0
-    @Published var currentPageNumber: Int = 1
-    @Published var errorMessage: String?
+
+    var isPlaying = false
+    var currentTime: TimeInterval = 0
+    var duration: TimeInterval = 0
+    var playbackRate: Double = 1.0
+    var currentPageNumber: Int = 1
+    var errorMessage: String?
     
     // MARK: - Private Properties
     

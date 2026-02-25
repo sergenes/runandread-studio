@@ -9,7 +9,7 @@ import SwiftUI
 
 struct PagePlaybackControls: View {
     let segments: [PageAudioStatus.SegmentInfo]
-    @ObservedObject var playbackViewModel: PagePlaybackViewModel
+    @Bindable var playbackViewModel: PagePlaybackViewModel
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

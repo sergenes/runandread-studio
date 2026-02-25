@@ -6,32 +6,32 @@
 //
 
 import Foundation
-import Combine
 import OSLog
 
 @MainActor
-class SampleGenerationViewModel: ObservableObject {
+@Observable
+class SampleGenerationViewModel {
     private let logger = Logger.tts
     private let sampleService: SampleGenerationService
     private let estimationService: EstimationService
 
-    @Published var book: Book
-    @Published var selectedExcerptLocation: ExcerptLocation = .bookStart
-    @Published var targetDuration: TimeInterval = 60.0 // 60 seconds default
-    @Published var selectedProviderId: String?
-    @Published var selectedVoiceId: String?
-    @Published var voiceSpeed: Double = 1.0
-    @Published var providerSettings: [String: String] = [:]
+    var book: Book
+    var selectedExcerptLocation: ExcerptLocation = .bookStart
+    var targetDuration: TimeInterval = 60.0 // 60 seconds default
+    var selectedProviderId: String?
+    var selectedVoiceId: String?
+    var voiceSpeed: Double = 1.0
+    var providerSettings: [String: String] = [:]
 
-    @Published var isGenerating: Bool = false
-    @Published var generationProgress: String?
-    @Published var generatedSample: GeneratedSample?
-    @Published var errorMessage: String?
+    var isGenerating: Bool = false
+    var generationProgress: String?
+    var generatedSample: GeneratedSample?
+    var errorMessage: String?
 
     // Estimates
-    @Published var estimatedDuration: Double?
-    @Published var estimatedCost: Decimal?
-    @Published var estimatedWallTime: ClosedRange<TimeInterval>?
+    var estimatedDuration: Double?
+    var estimatedCost: Decimal?
+    var estimatedWallTime: ClosedRange<TimeInterval>?
 
     init(book: Book) {
         self.book = book

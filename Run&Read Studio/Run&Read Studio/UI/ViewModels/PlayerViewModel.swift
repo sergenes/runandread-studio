@@ -6,24 +6,23 @@
 //
 
 import Foundation
-import Combine
 import OSLog
 
 @MainActor
-class PlayerViewModel: ObservableObject {
-    @Published var book: Book?
-    @Published var isLoading = false
-    @Published var errorMessage: String?
-    @Published var bookmarks: [Bookmark] = []
-    @Published var showBookmarkSheet = false
-    @Published var newBookmarkTitle = ""
-    @Published var newBookmarkNote = ""
-    
+@Observable
+class PlayerViewModel {
+    var book: Book?
+    var isLoading = false
+    var errorMessage: String?
+    var bookmarks: [Bookmark] = []
+    var showBookmarkSheet = false
+    var newBookmarkTitle = ""
+    var newBookmarkNote = ""
+
     private let audioPlayer: AudioPlayerService
     private let bookRepository: BookRepository
     private let playbackRepository: PlaybackRepository
     private let logger = Logger.playback
-    private var cancellables = Set<AnyCancellable>()
     
     var isPlaying: Bool {
         audioPlayer.isPlaying

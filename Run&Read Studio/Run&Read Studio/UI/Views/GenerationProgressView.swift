@@ -9,7 +9,7 @@ import SwiftUI
 
 /// Apple-style blocking modal for audiobook generation progress
 struct GenerationProgressView: View {
-    @StateObject private var viewModel = GenerationProgressViewModel()
+    @State private var viewModel = GenerationProgressViewModel()
     @Environment(\.dismiss) private var dismiss
 
     let book: Book

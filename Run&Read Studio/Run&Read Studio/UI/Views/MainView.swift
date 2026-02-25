@@ -8,8 +8,8 @@
 import SwiftUI
 
 struct MainView: View {
-    @StateObject private var libraryViewModel: LibraryViewModel
-    @StateObject private var importViewModel: ImportViewModel
+    @State private var libraryViewModel: LibraryViewModel
+    @State private var importViewModel: ImportViewModel
     @State private var showingDeleteConfirmation = false
     @State private var bookToDelete: Book?
 
@@ -24,11 +24,11 @@ struct MainView: View {
         )
         let importService = BookImportService(bookRepository: bookRepository)
 
-        _libraryViewModel = StateObject(wrappedValue: LibraryViewModel(
+        _libraryViewModel = State(initialValue: LibraryViewModel(
             indexingService: indexingService,
             preferencesManager: preferencesManager
         ))
-        _importViewModel = StateObject(wrappedValue: ImportViewModel(
+        _importViewModel = State(initialValue: ImportViewModel(
             importService: importService
         ))
     }

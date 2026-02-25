@@ -16,6 +16,9 @@ class ProviderManager {
 
     private let logger = Logger.tts
 
+    // In-memory per-session cache to avoid refetching voice lists repeatedly.
+    private var voiceCache: [String: [Voice]] = [:]
+
     // Cloud providers
     private(set) var cloudProviders: [String: TTSProviderAdapter] = [:]
 
@@ -73,12 +76,23 @@ class ProviderManager {
         for (providerId, provider) in cloudProviders {
             let hasAPIKey = KeychainManager.shared.hasAPIKey(for: providerId)
 
-            configurations[providerId] = ProviderConfiguration(
-                providerId: providerId,
-                displayName: provider.providerName,
-                hasAPIKey: hasAPIKey,
-                isEnabled: hasAPIKey
-            )
+            // Try to load persisted configuration first
+            if let savedConfig = PreferencesManager.shared.loadProviderConfiguration(for: providerId) {
+                // Update hasAPIKey status (it may have changed)
+                var config = savedConfig
+                config.hasAPIKey = hasAPIKey
+                config.isEnabled = hasAPIKey
+                configurations[providerId] = config
+                logger.info("Loaded saved configuration for \(providerId), validation status: \(config.validationStatus.rawValue)")
+            } else {
+                // Create new configuration
+                configurations[providerId] = ProviderConfiguration(
+                    providerId: providerId,
+                    displayName: provider.providerName,
+                    hasAPIKey: hasAPIKey,
+                    isEnabled: hasAPIKey
+                )
+            }
         }
     }
 
@@ -87,6 +101,7 @@ class ProviderManager {
 
         // Persist to preferences
         PreferencesManager.shared.setProviderEnabled(configuration.isEnabled, for: configuration.providerId)
+        PreferencesManager.shared.saveProviderConfiguration(configuration)
     }
 
     // MARK: - Provider Access
@@ -138,6 +153,9 @@ class ProviderManager {
             configurations[providerId] = config
         }
 
+        // Voices may have been previously fetched with an old/invalid key.
+        voiceCache.removeValue(forKey: providerId)
+
         logger.info("Saved API key for provider: \(providerId)")
     }
 
@@ -150,7 +168,12 @@ class ProviderManager {
             config.validationStatus = .notValidated
             config.lastValidated = nil
             configurations[providerId] = config
+
+            // Persist the updated configuration
+            PreferencesManager.shared.saveProviderConfiguration(config)
         }
+
+        voiceCache.removeValue(forKey: providerId)
 
         logger.info("Deleted API key for provider: \(providerId)")
     }
@@ -173,7 +196,13 @@ class ProviderManager {
             config.validationStatus = isValid ? .valid : .invalid
             config.lastValidated = Date()
             configurations[providerId] = config
+
+            // Persist the updated configuration
+            PreferencesManager.shared.saveProviderConfiguration(config)
         }
+
+        // If validation just changed, allow voices to be refetched if needed.
+        voiceCache.removeValue(forKey: providerId)
 
         logger.info("Validation for \(providerId): \(isValid ? "success" : "failed")")
 
@@ -183,14 +212,22 @@ class ProviderManager {
     // MARK: - Voice Fetching
 
     func fetchVoices(for providerId: String) async throws -> [Voice] {
+        if let cached = voiceCache[providerId] {
+            return cached
+        }
+
         // Check local providers first
         if let localProvider = localProviders[providerId] {
-            return localProvider.fetchVoices()
+            let voices = localProvider.fetchVoices()
+            voiceCache[providerId] = voices
+            return voices
         }
 
         // Then check cloud providers
         if let cloudProvider = cloudProviders[providerId] {
-            return try await cloudProvider.fetchVoices()
+            let voices = try await cloudProvider.fetchVoices()
+            voiceCache[providerId] = voices
+            return voices
         }
 
         throw ProviderError.invalidResponse
@@ -198,6 +235,11 @@ class ProviderManager {
 
     // Synchronous voice fetching for local providers
     func fetchLocalVoices(for providerId: String) -> [Voice] {
-        localProviders[providerId]?.fetchVoices() ?? []
+        if let cached = voiceCache[providerId] {
+            return cached
+        }
+        let voices = localProviders[providerId]?.fetchVoices() ?? []
+        voiceCache[providerId] = voices
+        return voices
     }
 }

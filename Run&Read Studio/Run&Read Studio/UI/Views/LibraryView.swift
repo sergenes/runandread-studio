@@ -12,6 +12,7 @@ struct LibraryView: View {
     @Bindable var viewModel: LibraryViewModel
     @Bindable var importViewModel: ImportViewModel
     @State private var showingImporter = false
+    @State private var showingImportMenu = false
     @State private var showingPlayer = false
     @Binding var showingDeleteConfirmation: Bool
     @Binding var bookToDelete: Book?
@@ -71,13 +72,20 @@ struct LibraryView: View {
     private var toolbarView: some View {
         VStack(alignment: .leading) {
             HStack(spacing: 16) {
-                // Import button
-                Button(action: { showingImporter = true }) {
+                // Import button with menu
+                Menu {
+                    Button(action: { showingImporter = true }) {
+                        Label("From File", systemImage: "doc")
+                    }
+                    Button(action: { importFromClipboard() }) {
+                        Label("From Clipboard", systemImage: "doc.on.clipboard")
+                    }
+                } label: {
                     Label("Import", systemImage: "plus")
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityLabel("Import book")
-                .accessibilityHint("Import a book from TXT, EPUB, or PDF file")
+                .accessibilityHint("Import a book from file or clipboard")
                 // Search
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
@@ -157,7 +165,14 @@ struct LibraryView: View {
                     .foregroundColor(.appPrimary.opacity(0.7))
             }
 
-            Button(action: { showingImporter = true }) {
+            Menu {
+                Button(action: { showingImporter = true }) {
+                    Label("From File", systemImage: "doc")
+                }
+                Button(action: { importFromClipboard() }) {
+                    Label("From Clipboard", systemImage: "doc.on.clipboard")
+                }
+            } label: {
                 Label("Import Book", systemImage: "plus")
             }
             .buttonStyle(.borderedProminent)
@@ -173,6 +188,10 @@ struct LibraryView: View {
         case .failure(let error):
             viewModel.errorMessage = error.localizedDescription
         }
+    }
+
+    private func importFromClipboard() {
+        importViewModel.importFromClipboard()
     }
 }
 

@@ -126,7 +126,7 @@ struct SampleGenerationView: View {
                 }
             } else {
                 HStack {
-                    Text("Configure provider settings first")
+                    Text(providerViewModel.canLoadVoices ? "No voices loaded yet" : "Configure provider settings first")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
 
@@ -140,7 +140,7 @@ struct SampleGenerationView: View {
                             await providerViewModel.loadVoices()
                         }
                     }
-                    .disabled(providerViewModel.isLoadingVoices || !providerViewModel.validationSuccess)
+                    .disabled(providerViewModel.isLoadingVoices || !providerViewModel.canLoadVoices)
                 }
             }
 

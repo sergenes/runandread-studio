@@ -28,6 +28,7 @@ class PreferencesManager {
         static let librarySortOrder = "librarySortOrder"
         static let normalizationPreset = "normalizationPreset"
         static let providerEnabledPrefix = "provider.enabled."
+        static let providerConfigurationsPrefix = "provider.config."
     }
     
     // MARK: - Provider Settings
@@ -111,6 +112,34 @@ class PreferencesManager {
 
     func isProviderEnabled(_ providerId: String) -> Bool {
         defaults.bool(forKey: Keys.providerEnabledPrefix + providerId)
+    }
+
+    // MARK: - Provider Configuration Persistence
+
+    func saveProviderConfiguration(_ configuration: ProviderConfiguration) {
+        let key = Keys.providerConfigurationsPrefix + configuration.providerId
+        do {
+            let data = try JSONEncoder().encode(configuration)
+            defaults.set(data, forKey: key)
+            logger.info("Saved configuration for provider: \(configuration.providerId)")
+        } catch {
+            logger.error("Failed to save provider configuration: \(error)")
+        }
+    }
+
+    func loadProviderConfiguration(for providerId: String) -> ProviderConfiguration? {
+        let key = Keys.providerConfigurationsPrefix + providerId
+        guard let data = defaults.data(forKey: key) else {
+            return nil
+        }
+
+        do {
+            let configuration = try JSONDecoder().decode(ProviderConfiguration.self, from: data)
+            return configuration
+        } catch {
+            logger.error("Failed to load provider configuration: \(error)")
+            return nil
+        }
     }
 
     // MARK: - Reset

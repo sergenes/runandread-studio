@@ -22,7 +22,7 @@ struct ActionButton: View {
         Button(action: action) {
             Text(title)
                 .font(.body)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: 200)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 16)
         }

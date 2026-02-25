@@ -438,20 +438,29 @@ class AudioStitchingService {
 
         // Process audio samples
         let duration = composition.duration.seconds
+        var lastProgressUpdate: TimeInterval = 0
+        
         await withCheckedContinuation { continuation in
             writerInput.requestMediaDataWhenReady(on: DispatchQueue(label: "audio.processing")) {
                 while writerInput.isReadyForMoreMediaData {
                     if let sampleBuffer = readerOutput.copyNextSampleBuffer() {
                         writerInput.append(sampleBuffer)
                         
-                        // Update progress
+                        // Update progress (throttle updates to avoid overwhelming the main thread)
                         if duration > 0 {
                             let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-                            let progress = presentationTime.seconds / duration
-                            if format == .mp3 {
-                                progressHandler?(progress * 0.6) // AAC export is 60% of MP3 export process
-                            } else {
-                                progressHandler?(progress)
+                            let currentTime = presentationTime.seconds
+                            
+                            // Only update progress every 0.1 seconds or if we're near completion
+                            if currentTime - lastProgressUpdate >= 0.1 || currentTime >= duration - 0.1 {
+                                lastProgressUpdate = currentTime
+                                let progress = min(currentTime / duration, 1.0)
+                                
+                                if format == .mp3 {
+                                    progressHandler?(progress * 0.6) // AAC export is 60% of MP3 export process
+                                } else {
+                                    progressHandler?(progress)
+                                }
                             }
                         }
                     } else {
@@ -588,17 +597,24 @@ class AudioStitchingService {
         writer.startSession(atSourceTime: .zero)
         
         // Process audio samples
+        var lastProgressUpdate: TimeInterval = 0
+        
         await withCheckedContinuation { continuation in
             writerInput.requestMediaDataWhenReady(on: DispatchQueue(label: "wav.conversion")) {
                 while writerInput.isReadyForMoreMediaData {
                     if let sampleBuffer = readerOutput.copyNextSampleBuffer() {
                         writerInput.append(sampleBuffer)
                         
-                        // Update progress
+                        // Update progress (throttled to every 0.1 seconds)
                         if durationSeconds > 0 {
                             let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-                            let progress = presentationTime.seconds / durationSeconds
-                            progressHandler?(progress * 0.95) // First 95% is WAV conversion
+                            let currentTime = presentationTime.seconds
+                            
+                            if currentTime - lastProgressUpdate >= 0.1 || currentTime >= durationSeconds - 0.1 {
+                                lastProgressUpdate = currentTime
+                                let progress = min(currentTime / durationSeconds, 1.0)
+                                progressHandler?(progress * 0.95) // First 95% is WAV conversion
+                            }
                         }
                     } else {
                         writerInput.markAsFinished()

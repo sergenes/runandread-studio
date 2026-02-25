@@ -79,6 +79,9 @@ class GenerationPipeline {
     ) throws -> SynthesisJob {
         logger.info("Creating synthesis job for book: \(book.title)")
 
+        // Clean up old incomplete jobs before creating new one
+        try? jobRepository.deleteIncompleteJobs(for: book.id)
+
         // Validate provider
         guard providerManager.isLocalProvider(providerId) ||
               providerManager.getCloudProvider(for: providerId) != nil else {
@@ -313,10 +316,15 @@ class GenerationPipeline {
         segment.attemptCount += 1
         job.segments[index] = segment
 
-        // Save progress
-        try? jobRepository.saveJob(job, for: job.bookId)
+        // Save progress and update UI immediately
+        do {
+            try jobRepository.saveJob(job, for: job.bookId)
+        } catch {
+            logger.error("Failed to save job when starting segment: \(error)")
+        }
 
         await MainActor.run {
+            // Force a new instance to trigger @Observable updates
             currentJob = job
             currentSegmentIndex = segment.order
         }
@@ -358,10 +366,17 @@ class GenerationPipeline {
             segment.errorMessage = error.localizedDescription
         }
 
-        // Update job
+        // Update job with completed/failed segment
         job.segments[index] = segment
-        try? jobRepository.saveJob(job, for: job.bookId)
+        
+        // Save immediately after completion
+        do {
+            try jobRepository.saveJob(job, for: job.bookId)
+        } catch {
+            logger.error("Failed to save job after segment completion: \(error)")
+        }
 
+        // Force UI update by creating a new job instance
         await MainActor.run {
             currentJob = job
         }
@@ -532,15 +547,30 @@ enum GenerationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .providerNotFound:
-            return "TTS provider not found"
+            return "TTS provider not found. Please check your provider settings and try again."
         case .voiceNotFound:
-            return "Voice not found"
+            return "Selected voice is not available. Please choose a different voice in Settings."
         case .noActiveJob:
-            return "No active generation job"
+            return "No active generation job found. Please start generation first."
         case .segmentNotFound:
-            return "Segment not found"
+            return "Audio segment not found. The generation may have been interrupted."
         case .jobNotReady:
-            return "Job is not ready to start"
+            return "Cannot start generation. Please configure a voice profile first by generating a sample."
+        }
+    }
+    
+    var recoverySuggestion: String? {
+        switch self {
+        case .providerNotFound:
+            return "Go to Settings and verify your TTS provider is properly configured."
+        case .voiceNotFound:
+            return "Try generating a new sample to select an available voice."
+        case .noActiveJob:
+            return "Start a new audiobook generation from the Book Detail view."
+        case .segmentNotFound:
+            return "Try restarting the generation or contact support if the issue persists."
+        case .jobNotReady:
+            return "Generate a sample first to configure voice settings for this book."
         }
     }
 }

@@ -96,6 +96,8 @@ class ExportViewModel {
 
         isExporting = true
         progress = 0
+        subProgress = 0
+        subProgressTitle = nil
         errorMessage = nil
         exportedURLs = []
         showSuccessMessage = false
@@ -117,46 +119,47 @@ class ExportViewModel {
         }
 
         do {
-            // Run export on background thread, but update UI on main thread
-            let urls = try await Task.detached(priority: .userInitiated) { [weak self] in
-                try await self?.exportService.exportBook(
-                    job,
-                    to: destinationURL,
-                    progressHandler: { progress in
-                        Task { @MainActor [weak self] in
-                            self?.progress = progress
-                            
-                            // Update sub-progress title based on overall progress
-                            if progress >= 0.999 {
-                                self?.subProgressTitle = "Done"
-                                self?.subProgress = 1.0
-                            } else if progress > 0.7625 && job.audioFormat == .mp3 {
-                                // Threshold for MP3: 0.05 + 0.95 * 0.75 = 0.7625
-                                self?.subProgressTitle = "Encoding MP3..."
-                                self?.subProgress = (progress - 0.7625) / (1.0 - 0.7625)
-                            } else if progress > 0.62 && job.audioFormat == .mp3 {
-                                // Threshold for WAV: 0.05 + 0.95 * 0.6 = 0.62
-                                self?.subProgressTitle = "Converting to WAV..."
-                                self?.subProgress = (progress - 0.62) / (0.7625 - 0.62)
-                            } else if progress > 0.7 && job.format == .randr {
-                                self?.subProgressTitle = "Packaging RANDR..."
-                                self?.subProgress = (progress - 0.7) / 0.3
-                            } else if progress > 0.05 {
-                                self?.subProgressTitle = "Exporting AAC..."
-                                let aacEnd = job.audioFormat == .mp3 ? 0.62 : 1.0
-                                self?.subProgress = (progress - 0.05) / (aacEnd - 0.05)
-                            } else {
-                                self?.subProgressTitle = "Stitching audio..."
-                                self?.subProgress = progress / 0.05
-                            }
+            // Run export with progress updates
+            let urls = try await exportService.exportBook(
+                job,
+                to: destinationURL,
+                progressHandler: { [weak self] progress in
+                    // Update UI immediately on MainActor
+                    Task { @MainActor [weak self] in
+                        guard let self = self else { return }
+                        
+                        // Force update by setting progress explicitly
+                        self.progress = progress
+                        
+                        // Update sub-progress title based on overall progress
+                        if progress >= 0.999 {
+                            self.subProgressTitle = "Done"
+                            self.subProgress = 1.0
+                        } else if progress > 0.7625 && job.audioFormat == .mp3 {
+                            // Threshold for MP3: 0.05 + 0.95 * 0.75 = 0.7625
+                            self.subProgressTitle = "Encoding MP3..."
+                            self.subProgress = (progress - 0.7625) / (1.0 - 0.7625)
+                        } else if progress > 0.62 && job.audioFormat == .mp3 {
+                            // Threshold for WAV: 0.05 + 0.95 * 0.6 = 0.62
+                            self.subProgressTitle = "Converting to WAV..."
+                            self.subProgress = (progress - 0.62) / (0.7625 - 0.62)
+                        } else if progress > 0.7 && job.format == .randr {
+                            self.subProgressTitle = "Packaging RANDR..."
+                            self.subProgress = (progress - 0.7) / 0.3
+                        } else if progress > 0.05 {
+                            self.subProgressTitle = "Exporting AAC..."
+                            let aacEnd = job.audioFormat == .mp3 ? 0.62 : 1.0
+                            self.subProgress = (progress - 0.05) / (aacEnd - 0.05)
+                        } else {
+                            self.subProgressTitle = "Stitching audio..."
+                            self.subProgress = progress / 0.05
                         }
+                        
+                        // Force view update by logging
+                        self.logger.debug("Export progress: \(Int(progress * 100))% - \(self.subProgressTitle ?? "N/A")")
                     }
-                )
-            }.value
-
-            guard let urls = urls else {
-                throw ExportError.exportFailed("Export failed")
-            }
+                }
+            )
 
             exportedURLs = urls
             showSuccessMessage = true

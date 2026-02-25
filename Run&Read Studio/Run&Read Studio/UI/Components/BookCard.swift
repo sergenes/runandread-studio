@@ -15,6 +15,8 @@ struct BookCard: View {
     let onPlay: (() -> Void)?
 
     @State private var audioStatus: BookAudioStatus?
+    @State private var storageUsage: UInt64?
+    @State private var refreshTrigger: UUID = UUID()
 
     init(
         book: Book,
@@ -28,6 +30,11 @@ struct BookCard: View {
         self.onSelect = onSelect
         self.onDelete = onDelete
         self.onPlay = onPlay
+    }
+    
+    /// Force a refresh of audio status and storage
+    func refresh() {
+        refreshTrigger = UUID()
     }
 
     var body: some View {
@@ -58,6 +65,11 @@ struct BookCard: View {
                     HStack(spacing: 12) {
                         Label("\(formattedCharacterCount)", systemImage: "doc.text")
                         Label(formattedReadingTime, systemImage: "clock")
+                        
+                        // Storage usage (only show if audio exists)
+                        if let usage = storageUsage, usage > 0 {
+                            Label(Book.formatStorageSize(usage), systemImage: "internaldrive")
+                        }
                     }
                     .font(.caption)
                     .foregroundColor(.appPrimary.opacity(0.6))
@@ -97,6 +109,10 @@ struct BookCard: View {
             .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityDescription)
+        .accessibilityHint("Double-click to view book details")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .contextMenu {
             Button(role: .destructive) {
                 onDelete()
@@ -106,11 +122,38 @@ struct BookCard: View {
         }
         .onAppear {
             loadAudioStatus()
+            loadStorageUsage()
+        }
+        .onChange(of: refreshTrigger) { _, _ in
+            loadAudioStatus()
+            loadStorageUsage()
+        }
+        .onChange(of: book.id) { _, _ in
+            // Reload when book changes
+            loadAudioStatus()
+            loadStorageUsage()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .bookAudioUpdated)) { notification in
+            // Reload if this book's audio was updated
+            if let bookIdString = notification.userInfo?["bookId"] as? String,
+               bookIdString == book.id.value.uuidString {
+                loadAudioStatus()
+                loadStorageUsage()
+            }
         }
     }
 
     private func loadAudioStatus() {
         audioStatus = BookAudioStatusService.shared.getStatus(for: book.id)
+    }
+    
+    private func loadStorageUsage() {
+        Task.detached(priority: .utility) {
+            let usage = book.calculateAudioStorageUsage()
+            await MainActor.run {
+                storageUsage = usage
+            }
+        }
     }
 
     private var formattedCharacterCount: String {
@@ -134,6 +177,33 @@ struct BookCard: View {
         } else {
             return "\(minutes)m"
         }
+    }
+    
+    private var accessibilityDescription: String {
+        var description = "Book: \(book.title)"
+        
+        if let author = book.author {
+            description += ", by \(author)"
+        }
+        
+        description += ", \(formattedCharacterCount), \(formattedReadingTime) reading time"
+        
+        if let status = audioStatus {
+            switch status.status {
+            case .noAudio:
+                description += ", no audio generated"
+            case .inProgress:
+                description += ", \(Int(status.progressPercentage * 100))% audio generated"
+            case .completed:
+                description += ", audio complete"
+            }
+        }
+        
+        if let usage = storageUsage, usage > 0 {
+            description += ", using \(Book.formatStorageSize(usage))"
+        }
+        
+        return description
     }
 
 }

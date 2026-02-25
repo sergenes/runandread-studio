@@ -122,7 +122,7 @@ Begin only after confirming you understand the Milestone 3 tasks.
 
 ## Milestone 4
 
-You are an expert SwiftUI developer building a macOS audiobook creation app using MVVM + Combine.
+You are an expert SwiftUI developer building a macOS audiobook creation app using MVVM + Swift Concurrency (async/await) + Observation.
 
 **Implementation rules — follow strictly:**
 - Implement **all** tasks listed in **Milestone 4**.  
@@ -161,3 +161,36 @@ You are an expert SwiftUI developer building a macOS audiobook creation app usin
     - mermaid schemas if helpful
 
 Begin only after confirming you understand the Milestone 4 tasks. 
+
+---
+
+## Milestone 5
+
+obey the rules from @rules.txt
+
+**Implementation rules — follow strictly:**
+- Implement **all** tasks listed in **Milestone 5**.  
+  If anything is unclear, ambiguous, missing, or potentially conflicting, **stop immediately** and ask me specific clarifying questions. Do **not** guess, assume, or improvise on critical logic, architecture, file structure, naming, or behavior.
+
+**After completing the entire Milestone 5**
+- Make sure **all** tasks are fully implemented (views, models, view models, business logic, error handling, accessibility labels where appropriate, etc.).
+- If the milestone includes tests, implement them.
+- Create a new file in the project root called `milestone_5_summary.md` similar to milestone summary 0,1,2,3,4.
+- In that file, briefly list:
+    - Completed features / views
+    - Key decisions made
+    - Any open questions or known limitations
+    - mermaid schemas if helpful
+
+Begin only after confirming you understand the Milestone 5 tasks. 
+
+--
+
+Task 5.1
+
+## Milestone 5.1
+
+Obey the rules from @rules.txt and implement the following:
+Add an option of the import/ import text from clipboard.
+When the user clicks existing import, show two options 1. From File (existing); 2. From Clipboard (new)
+When the user selects 2. From Clipboard, take text from the clipboard and open an Import Book dialog to let the user input title/author.

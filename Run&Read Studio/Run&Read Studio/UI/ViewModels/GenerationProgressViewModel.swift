@@ -101,22 +101,38 @@ class GenerationProgressViewModel {
 
     private func startObservingPipeline() {
         observationTask = Task { @MainActor in
+            var lastCompletedCount = 0
+            
             while !Task.isCancelled {
                 // Observe pipeline properties and sync them
-                self.job = pipeline.currentJob
+                let pipelineJob = pipeline.currentJob
                 self.throughput = pipeline.throughputCharsPerSecond
                 self.estimatedRemainingTime = pipeline.estimatedRemainingSeconds
 
-                if let job = self.job {
-                    let index = pipeline.currentSegmentIndex
-                    if index < job.segments.count {
-                        self.currentSegment = job.segments[index]
+                // Update job reference - force new instance to ensure SwiftUI detects changes
+                if let pipelineJob = pipelineJob {
+                    let currentCompletedCount = pipelineJob.completedSegments
+                    
+                    // If completion count changed, log it for debugging
+                    if currentCompletedCount != lastCompletedCount {
+                        logger.debug("Progress update: \(currentCompletedCount) of \(pipelineJob.segments.count) segments completed (\(Int(pipelineJob.progress * 100))%)")
+                        lastCompletedCount = currentCompletedCount
                     }
-                    updateGenerationState(job)
+                    
+                    // Always update the job to ensure UI reflects latest state
+                    self.job = pipelineJob
+                    
+                    let index = pipeline.currentSegmentIndex
+                    if index < pipelineJob.segments.count {
+                        self.currentSegment = pipelineJob.segments[index]
+                    }
+                    updateGenerationState(pipelineJob)
+                } else {
+                    self.job = nil
                 }
 
-                // Poll at 60fps for smooth updates
-                try? await Task.sleep(for: .milliseconds(16))
+                // Poll at 120Hz (every ~8ms) for very smooth progress updates
+                try? await Task.sleep(for: .milliseconds(8))
             }
         }
     }

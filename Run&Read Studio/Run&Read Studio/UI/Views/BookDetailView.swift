@@ -14,9 +14,12 @@ struct BookDetailView: View {
     @State private var showingGenerationProgress = false
     @State private var showingJobSummary = false
     @State private var showingExport = false
+    @State private var showingDeleteConfirmation = false
     @State private var resumableJob: SynthesisJob?
     @State private var expandedPageId: PageId?
     @State private var audioStatus: BookAudioStatus?
+    @State private var storageUsage: UInt64?
+    @State private var showingRegenerateConfirmation = false
 
     var body: some View {
         mainContent
@@ -29,15 +32,54 @@ struct BookDetailView: View {
             .sheet(isPresented: $showingGenerationProgress) {
                 generationProgressSheet
             }
+            .onChange(of: showingGenerationProgress) { _, newValue in
+                // When generation sheet is dismissed, refresh audio status
+                if !newValue {
+                    Task {
+                        // Refresh audio status and check for resumable jobs
+                        await checkForResumableJob()
+                        loadAudioStatus()
+                        loadStorageUsage()
+                        
+                        // Post notification to refresh library
+                        NotificationCenter.default.post(name: .bookAudioUpdated, object: nil, userInfo: ["bookId": book.id.value.uuidString])
+                    }
+                }
+            }
             .sheet(isPresented: $showingJobSummary) {
                 jobSummarySheet
             }
             .sheet(isPresented: $showingExport) {
                 ExportView(book: book)
             }
+            .alert("Delete Audio Files?", isPresented: $showingDeleteConfirmation) {
+                Button("Cancel", role: .cancel) { }
+                Button("Delete", role: .destructive) {
+                    deleteAudioFiles()
+                }
+            } message: {
+                if let usage = storageUsage, usage > 0 {
+                    Text("This will free up \(Book.formatStorageSize(usage)) of storage. Book text and settings will be preserved.")
+                } else {
+                    Text("This will delete all generated audio files. Book text and settings will be preserved.")
+                }
+            }
+            .alert("Regenerate Audiobook?", isPresented: $showingRegenerateConfirmation) {
+                Button("Cancel", role: .cancel) { }
+                Button("Delete & Regenerate", role: .destructive) {
+                    regenerateAudiobook()
+                }
+            } message: {
+                if let usage = storageUsage, usage > 0 {
+                    Text("This will delete the existing audiobook (\(Book.formatStorageSize(usage))) and generate it again from scratch. This action cannot be undone.")
+                } else {
+                    Text("This will delete the existing audiobook and generate it again from scratch. This action cannot be undone.")
+                }
+            }
             .task {
                 await checkForResumableJob()
                 loadAudioStatus()
+                loadStorageUsage()
             }
     }
 
@@ -239,18 +281,33 @@ struct BookDetailView: View {
 
             Spacer()
 
+            // Delete Audio button (only if audio exists)
+            if let status = audioStatus, status.status != .noAudio {
+                Button("Delete Audio") {
+                    showingDeleteConfirmation = true
+                }
+                .buttonStyle(.borderless)
+                .foregroundColor(.red)
+                .accessibilityLabel("Delete audio files")
+                .accessibilityHint("Removes all generated audio to free up storage")
+            }
+
             // Export button (only for completed audiobooks)
             if let status = audioStatus, status.status == .completed {
                 Button("Export") {
                     showingExport = true
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("Export audiobook")
+                .accessibilityHint("Export to MP3 or RANDR format")
             }
 
             Button("Configure Provider") {
                 showingProviderSettings = true
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("Configure TTS provider")
+            .accessibilityHint("Set up API keys and voice settings")
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
@@ -259,6 +316,111 @@ struct BookDetailView: View {
 
     private func loadAudioStatus() {
         audioStatus = BookAudioStatusService.shared.getStatus(for: book.id)
+    }
+    
+    private func loadStorageUsage() {
+        Task.detached(priority: .utility) {
+            let usage = await book.calculateAudioStorageUsage()
+            await MainActor.run {
+                storageUsage = usage
+            }
+        }
+    }
+    
+    private func deleteAudioFiles() {
+        Task {
+            do {
+                // Delete all audio files
+                try FileSystemManager.shared.deleteAudioFiles(for: book.id)
+                
+                // Delete all synthesis jobs
+                let repository = SynthesisJobRepository.shared
+                let jobs = try repository.loadAllJobs(for: book.id)
+                for job in jobs {
+                    try repository.deleteJob(for: book.id, jobId: job.id)
+                }
+                
+                // Clear resumable job
+                resumableJob = nil
+                
+                // Refresh UI
+                loadAudioStatus()
+                loadStorageUsage()
+                
+                // Post notification
+                NotificationCenter.default.post(name: .bookAudioUpdated, object: nil, userInfo: ["bookId": book.id.value.uuidString])
+                
+            } catch {
+                // TODO: Show error alert
+                print("Failed to delete audio files: \(error)")
+            }
+        }
+    }
+    
+    private func regenerateAudiobook() {
+        Task {
+            // First delete existing audio
+            do {
+                try FileSystemManager.shared.deleteAudioFiles(for: book.id)
+                
+                let repository = SynthesisJobRepository.shared
+                let jobs = try repository.loadAllJobs(for: book.id)
+                for job in jobs {
+                    try repository.deleteJob(for: book.id, jobId: job.id)
+                }
+                
+                resumableJob = nil
+                loadAudioStatus()
+                loadStorageUsage()
+                
+            } catch {
+                print("Failed to delete audio files: \(error)")
+            }
+            
+            // Then start generation
+            await MainActor.run {
+                showingGenerationProgress = true
+            }
+        }
+    }
+
+    // MARK: - Smart Generate Button
+    
+    private var generateButton: some View {
+        Group {
+            // Check for resumable job first (highest priority)
+            if let job = resumableJob, job.status == .paused {
+                ActionButton(title: "Continue Generation", style: .primary) {
+                    showingGenerationProgress = true
+                }
+                .accessibilityLabel("Continue generation")
+                .accessibilityHint("Resume audiobook generation from where it was paused")
+            }
+            // Check if audio is completed
+            else if let status = audioStatus, status.status == .completed {
+                ActionButton(title: "Generate Again", style: .destructive) {
+                    showingRegenerateConfirmation = true
+                }
+                .accessibilityLabel("Generate again")
+                .accessibilityHint("Delete existing audio and regenerate from scratch")
+            }
+            // Check if audio is partially generated
+            else if let status = audioStatus, status.status == .inProgress {
+                ActionButton(title: "Generate Again", style: .destructive) {
+                    showingRegenerateConfirmation = true
+                }
+                .accessibilityLabel("Generate again")
+                .accessibilityHint("Delete partial audio and regenerate from scratch")
+            }
+            // Default: no audio generated yet
+            else {
+                ActionButton(title: "Generate Audiobook", style: .primary) {
+                    showingGenerationProgress = true
+                }
+                .accessibilityLabel("Generate audiobook")
+                .accessibilityHint("Start converting text to speech")
+            }
+        }
     }
 
     // MARK: - Book's Voice Config Section
@@ -305,9 +467,10 @@ struct BookDetailView: View {
                 estimatesView(estimates: estimates)
             }
 
-            // Generate button
-            ActionButton(title: "Generate Audiobook", style: .primary) {
-                showingGenerationProgress = true
+            // Smart Generate button
+            HStack {
+                Spacer()
+                generateButton
             }
             .frame(maxWidth: .infinity)
         }

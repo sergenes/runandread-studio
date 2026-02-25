@@ -98,10 +98,26 @@ class SynthesisJobRepository {
     /// Get resumable jobs (paused or failed with retryable segments)
     func getResumableJobs(for bookId: BookId) throws -> [SynthesisJob] {
         let jobs = try loadAllJobs(for: bookId)
-        return jobs.filter { job in
+
+        // Find the most recent completed job
+        let mostRecentCompleted = jobs.first { $0.status == .completed }
+
+        // Filter resumable jobs
+        let resumable = jobs.filter { job in
             job.status == .paused ||
             (job.status == .failed && job.segments.contains { $0.status == .failed })
         }
+
+        // If there's a completed job that's newer than any resumable jobs,
+        // don't return any resumable jobs (they're obsolete)
+        if let completedJob = mostRecentCompleted,
+           let newestResumable = resumable.first,
+           completedJob.createdAt > newestResumable.createdAt {
+            logger.info("Found obsolete resumable jobs - ignoring due to newer completed job")
+            return []
+        }
+
+        return resumable
     }
 
     /// Delete a job
@@ -122,6 +138,23 @@ class SynthesisJobRepository {
             try FileManager.default.removeItem(at: jobsDir)
             logger.info("Deleted all jobs for book \(bookId.value)")
         }
+    }
+
+    /// Delete incomplete jobs (draft, ready, paused, failed) for a book
+    /// Keeps completed and canceled jobs
+    func deleteIncompleteJobs(for bookId: BookId) throws {
+        let jobs = try loadAllJobs(for: bookId)
+
+        let incompleteJobs = jobs.filter { job in
+            job.status == .draft || job.status == .ready ||
+            job.status == .paused || job.status == .failed
+        }
+
+        for job in incompleteJobs {
+            try deleteJob(for: bookId, jobId: job.id)
+        }
+
+        logger.info("Deleted \(incompleteJobs.count) incomplete jobs for book \(bookId.value)")
     }
 
     // MARK: - File Paths

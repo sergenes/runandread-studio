@@ -292,13 +292,26 @@ enum ExportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .audioNotGenerated:
-            return "Audio has not been generated for this book"
+            return "No audio available for export. Please generate the audiobook first."
         case .manifestNotFound:
-            return "Audio manifest not found"
+            return "Audio manifest is missing. The audiobook may be incomplete."
         case .bookNotFound:
-            return "Book not found"
+            return "Book not found. It may have been deleted."
         case .exportFailed(let message):
             return "Export failed: \(message)"
+        }
+    }
+    
+    var recoverySuggestion: String? {
+        switch self {
+        case .audioNotGenerated:
+            return "Go back to Book Detail and generate the audiobook before exporting."
+        case .manifestNotFound:
+            return "Try regenerating the audiobook to create a complete audio manifest."
+        case .bookNotFound:
+            return "Return to the Library and select a different book."
+        case .exportFailed:
+            return "Check that you have enough disk space and write permissions for the export location."
         }
     }
 }

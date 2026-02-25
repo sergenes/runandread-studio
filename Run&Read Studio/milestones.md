@@ -558,54 +558,78 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 
 ---
 
-## Milestone 5: Quality, Hardening & Polish
+## Milestone 5: Quality, Hardening & Polish (High Priority)
 
-**Goal**: Improve quality, performance, and user experience for v1 release.
+**Goal**: Fix critical UX issues and improve core user experience.
 
 ### Tasks
-- [ ] EPUB/PDF parsing improvements:
-  - Better chapter detection heuristics
-  - Improved text extraction for complex layouts
-  - Handle edge cases (malformed files, large files)
-- [ ] Performance optimization:
-  - Optimize database queries
-  - Reduce memory footprint for large books
-  - Optimize audio processing pipeline
-- [ ] Storage management:
-  - Display storage usage in Settings
+- [ ] **Fix progress bar freezing bug**:
+  - Investigate GenerationPipeline and GenerationProgressViewModel progress reporting
+  - Ensure progress updates are sent frequently during synthesis
+  - Verify UI updates on MainActor
+- [ ] **Add storage usage display**:
+  - Calculate and display storage usage on book cards in Library view
+  - Show total audio file size (segments + stitched)
+- [ ] **Add "Delete Audio" action**:
+  - Add action in Book Detail view to delete generated audio
+  - Show confirmation dialog with storage space info
+  - Preserve book metadata and text, only delete audio files
+- [ ] **Create empty states**:
+  - Empty Library view ("No books imported yet" with import CTA)
+  - Empty Provider Settings (no providers configured)
+- [ ] **Add basic VoiceOver labels**:
+  - Add accessibility labels to critical UI elements (Library, Book Detail, Generation Progress)
+  - Ensure all interactive controls have meaningful labels
+- [ ] **Improve error messages**:
+  - Audit all error handling in Generation, Import, and Export flows
+  - Replace technical errors with user-friendly messages
+  - Provide actionable guidance (e.g., "Check your API key in Settings")
+
+### Deliverables
+- Progress bar updates smoothly during generation
+- Users can see storage usage per book
+- Users can delete audio to reclaim space
+- Empty states guide new users
+- Basic VoiceOver support for accessibility
+- Clear, helpful error messages throughout the app
+
+---
+
+## Milestone 5.1: Extended Polish & Documentation
+
+**Goal**: Additional quality improvements and user documentation.
+
+### Tasks
+- [ ] **Performance optimization**:
+  - Reduce memory footprint for large books (lazy loading, pagination)
+  - Optimize segment processing for better responsiveness
+- [ ] **Storage management**:
   - Implement cache cleanup (delete temporary segment files after stitching)
-  - Allow user to delete generated audio for books
-- [ ] Accessibility:
-  - VoiceOver support for all UI elements
-  - Keyboard navigation
+  - Strategy for segment cleanup vs preservation
+- [ ] **Full accessibility**:
+  - Complete VoiceOver support for all UI elements
+  - Full keyboard navigation with visible focus indicators
   - High contrast mode support
-- [ ] UI polish:
-  - Animations and transitions
-  - Empty states (no books, no providers configured)
-  - Loading states
-  - Error states with helpful messages
-- [ ] Diagnostics and logging:
+- [ ] **UI polish**:
+  - Animations and transitions between views
+  - Loading states (import, sample generation, export)
+  - Polish existing empty states
+- [ ] **Diagnostics and logging**:
   - Implement "Export diagnostic bundle" feature (sanitized logs)
-  - Improve error messages and troubleshooting guidance
-- [ ] Privacy and security:
-  - Clear privacy messaging (text sent to provider, local storage)
-  - Secure handling of API keys
-  - Audit for data leaks
-- [ ] Testing:
-  - Unit tests for domain services
-  - Integration tests for synthesis pipeline
-  - UI tests for critical flows
-  - Manual testing with various book formats
-- [ ] Documentation:
+  - Include system info, recent errors, sanitized metadata
+- [ ] **Documentation**:
   - User guide (in-app help)
   - Provider setup guides
   - Troubleshooting FAQ
+- [ ] **EPUB/PDF parsing improvements**:
+  - Handle edge cases (malformed files, large files, corrupted data)
+  - Better error recovery and user feedback
 
 ### Deliverables
-- Stable, polished v1 release
-- Comprehensive testing coverage
-- User documentation
-- Diagnostic and troubleshooting tools
+- Optimized performance for large books
+- Complete accessibility support
+- Comprehensive user documentation
+- Diagnostic tools for troubleshooting
 
 ---
 

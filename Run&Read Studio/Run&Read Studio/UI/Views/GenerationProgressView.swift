@@ -107,6 +107,8 @@ struct GenerationProgressView: View {
                     .progressViewStyle(.linear)
                     .tint(.accentColor)
                     .scaleEffect(y: 1.5)
+                    .accessibilityLabel("Generation progress")
+                    .accessibilityValue("\(Int(viewModel.progressPercentage * 100)) percent complete")
             }
 
             // Stats row

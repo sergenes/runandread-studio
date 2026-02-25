@@ -42,6 +42,24 @@ struct Book: Codable, Identifiable {
     var pagesToGenerate: [Page] {
         pages.filter { $0.pageNumber >= startingPageNumber }
     }
+    
+    /// Calculate storage usage for this book (call from background thread if needed)
+    func calculateStorageUsage() -> UInt64 {
+        return FileSystemManager.shared.calculateStorageUsage(for: id)
+    }
+    
+    /// Calculate audio storage usage for this book
+    func calculateAudioStorageUsage() -> UInt64 {
+        return FileSystemManager.shared.calculateAudioStorageUsage(for: id)
+    }
+    
+    /// Format storage size in human-readable form
+    static func formatStorageSize(_ bytes: UInt64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useKB, .useMB, .useGB]
+        formatter.countStyle = .file
+        return formatter.string(fromByteCount: Int64(bytes))
+    }
 }
 
 struct GenerationProfile: Codable {

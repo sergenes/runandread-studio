@@ -163,4 +163,79 @@ class FileSystemManager {
 
         return tempDir
     }
+    
+    // MARK: - Storage Management
+    
+    /// Calculate total storage used by a book (in bytes)
+    func calculateStorageUsage(for bookId: BookId) -> UInt64 {
+        let bookDir = bookDirectory(for: bookId)
+        
+        guard fileManager.fileExists(atPath: bookDir.path) else {
+            return 0
+        }
+        
+        return calculateDirectorySize(at: bookDir)
+    }
+    
+    /// Calculate total storage used by all audio files for a book (in bytes)
+    func calculateAudioStorageUsage(for bookId: BookId) -> UInt64 {
+        let audioDir = bookDirectory(for: bookId).appendingPathComponent("audio", isDirectory: true)
+        let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
+        
+        var totalSize: UInt64 = 0
+        
+        if fileManager.fileExists(atPath: audioDir.path) {
+            totalSize += calculateDirectorySize(at: audioDir)
+        }
+        
+        if fileManager.fileExists(atPath: mergedDir.path) {
+            totalSize += calculateDirectorySize(at: mergedDir)
+        }
+        
+        return totalSize
+    }
+    
+    /// Recursively calculate the size of a directory
+    private func calculateDirectorySize(at url: URL) -> UInt64 {
+        var totalSize: UInt64 = 0
+        
+        guard let enumerator = fileManager.enumerator(
+            at: url,
+            includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]
+        ) else {
+            return 0
+        }
+        
+        for case let fileURL as URL in enumerator {
+            guard let resourceValues = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+                  resourceValues.isRegularFile == true,
+                  let fileSize = resourceValues.fileSize else {
+                continue
+            }
+            
+            totalSize += UInt64(fileSize)
+        }
+        
+        return totalSize
+    }
+    
+    /// Delete all audio files for a book (segments and merged)
+    func deleteAudioFiles(for bookId: BookId) throws {
+        let audioDir = bookDirectory(for: bookId).appendingPathComponent("audio", isDirectory: true)
+        let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
+        
+        // Delete audio segments
+        if fileManager.fileExists(atPath: audioDir.path) {
+            try fileManager.removeItem(at: audioDir)
+            try fileManager.createDirectory(at: audioDir, withIntermediateDirectories: true)
+            logger.info("Deleted audio segments for book \(bookId.value)")
+        }
+        
+        // Delete merged audio
+        if fileManager.fileExists(atPath: mergedDir.path) {
+            try fileManager.removeItem(at: mergedDir)
+            try fileManager.createDirectory(at: mergedDir, withIntermediateDirectories: true)
+            logger.info("Deleted merged audio for book \(bookId.value)")
+        }
+    }
 }

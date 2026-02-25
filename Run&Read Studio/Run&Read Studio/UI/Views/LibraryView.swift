@@ -76,6 +76,8 @@ struct LibraryView: View {
                     Label("Import", systemImage: "plus")
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityLabel("Import book")
+                .accessibilityHint("Import a book from TXT, EPUB, or PDF file")
                 // Search
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")

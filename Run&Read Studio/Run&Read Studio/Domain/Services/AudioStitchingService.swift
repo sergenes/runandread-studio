@@ -103,17 +103,18 @@ class AudioStitchingService {
                 continue
             }
 
-            // Try to find the audio file in the temp job directory first, then in book's audio directory
-            let segmentURL = fileSystemManager.audioSegmentPath(for: job.id, segmentId: segment.id)
-            let fallbackURL = fileSystemManager.audioSegmentPath(bookId: bookId, filename: audioFilename)
+            // Try to find the audio file in the temp job directory first, then in book's audio directory.
+            // Note: for cloud providers the extension can vary (mp3/aac/opus/flac), so use the saved filename.
+            let jobURL = fileSystemManager.jobAudioFilePath(for: job.id, filename: audioFilename)
+            let bookURL = fileSystemManager.audioSegmentPath(bookId: bookId, filename: audioFilename)
 
             let actualURL: URL
-            if FileManager.default.fileExists(atPath: segmentURL.path) {
-                actualURL = segmentURL
-            } else if FileManager.default.fileExists(atPath: fallbackURL.path) {
-                actualURL = fallbackURL
+            if FileManager.default.fileExists(atPath: jobURL.path) {
+                actualURL = jobURL
+            } else if FileManager.default.fileExists(atPath: bookURL.path) {
+                actualURL = bookURL
             } else {
-                logger.warning("Audio file not found at \(segmentURL.path) or \(fallbackURL.path)")
+                logger.warning("Audio file not found at \(jobURL.path) or \(bookURL.path)")
                 continue
             }
 
@@ -123,7 +124,7 @@ class AudioStitchingService {
             }
 
             // Load audio asset
-            let asset = AVURLAsset(url: actualURL)
+            let asset = createAudioAsset(url: actualURL)
             guard let assetTrack = try? await asset.loadTracks(withMediaType: AVMediaType.audio).first else {
                 logger.warning("Failed to load audio track from: \(actualURL.path)")
                 continue
@@ -133,6 +134,9 @@ class AudioStitchingService {
             if index == 0 {
                 let formatDescriptions = try? await assetTrack.load(.formatDescriptions)
                 logger.info("First segment format: \(actualURL.lastPathComponent)")
+                if let mimeType = sniffMimeType(for: actualURL) {
+                    logger.info("First segment sniffed MIME type: \(mimeType)")
+                }
                 logger.info("Format descriptions: \(String(describing: formatDescriptions))")
             }
 
@@ -282,6 +286,48 @@ class AudioStitchingService {
     
     // MARK: - Private Helpers
     
+    private func createAudioAsset(url: URL) -> AVURLAsset {
+        // Some cloud providers return MP3/OPUS/etc, and older builds saved those bytes under a `.m4a` filename.
+        // Hint AVFoundation with a sniffed MIME type so it can parse the file reliably.
+        if let mimeType = sniffMimeType(for: url) {
+            return AVURLAsset(url: url, options: ["AVURLAssetOutOfBandMIMETypeKey": mimeType])
+        }
+        return AVURLAsset(url: url)
+    }
+
+    private func sniffMimeType(for url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+
+        let header: Data
+        do {
+            guard let data = try handle.read(upToCount: 12), !data.isEmpty else { return nil }
+            header = data
+        } catch {
+            return nil
+        }
+
+        if header.count >= 3, header.starts(with: [0x49, 0x44, 0x33]) { // "ID3"
+            return "audio/mpeg"
+        }
+        if header.count >= 4, header.starts(with: [0x4F, 0x67, 0x67, 0x53]) { // "OggS"
+            return "audio/ogg"
+        }
+        if header.count >= 4, header.starts(with: [0x66, 0x4C, 0x61, 0x43]) { // "fLaC"
+            return "audio/flac"
+        }
+        if header.count >= 8,
+           header[4] == 0x66, header[5] == 0x74, header[6] == 0x79, header[7] == 0x70 { // "ftyp"
+            return "audio/mp4"
+        }
+        if header.count >= 2, header[0] == 0xFF, (header[1] & 0xE0) == 0xE0 {
+            // MP3/AAC sync word. Treat as MP3 for our current provider set.
+            return "audio/mpeg"
+        }
+
+        return nil
+    }
+
     private func stitchSegments(
         segments: [SynthesisSegment],
         bookId: BookId,
@@ -309,20 +355,20 @@ class AudioStitchingService {
         for (index, segment) in segments.enumerated() {
             guard let audioFilename = segment.audioAssetPath else { continue }
 
-            // Try to find the audio file in the temp job directory first, then in book's audio directory
-            let segmentURL = fileSystemManager.audioSegmentPath(for: jobId, segmentId: segment.id)
-            let fallbackURL = fileSystemManager.audioSegmentPath(bookId: bookId, filename: audioFilename)
+            // Try to find the audio file in the temp job directory first, then in book's audio directory.
+            let jobURL = fileSystemManager.jobAudioFilePath(for: jobId, filename: audioFilename)
+            let bookURL = fileSystemManager.audioSegmentPath(bookId: bookId, filename: audioFilename)
 
             let actualURL: URL
-            if FileManager.default.fileExists(atPath: segmentURL.path) {
-                actualURL = segmentURL
-            } else if FileManager.default.fileExists(atPath: fallbackURL.path) {
-                actualURL = fallbackURL
+            if FileManager.default.fileExists(atPath: jobURL.path) {
+                actualURL = jobURL
+            } else if FileManager.default.fileExists(atPath: bookURL.path) {
+                actualURL = bookURL
             } else {
                 continue
             }
 
-            let asset = AVURLAsset(url: actualURL)
+            let asset = createAudioAsset(url: actualURL)
             guard let assetTrack = try? await asset.loadTracks(withMediaType: AVMediaType.audio).first else { continue }
 
             let duration: CMTime = try await asset.load(.duration)

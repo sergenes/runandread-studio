@@ -64,8 +64,16 @@ class PageAudioStatusService {
                 // Reconstruct full path from filename if available
                 let fullAudioPath: String?
                 if let filename = segment.audioAssetPath {
-                    let audioURL = FileSystemManager.shared.audioSegmentPath(for: job.id, segmentId: segment.id)
-                    fullAudioPath = audioURL.path
+                    let jobURL = FileSystemManager.shared.jobAudioFilePath(for: job.id, filename: filename)
+                    let bookURL = FileSystemManager.shared.audioSegmentPath(bookId: bookId, filename: filename)
+
+                    if FileManager.default.fileExists(atPath: jobURL.path) {
+                        fullAudioPath = jobURL.path
+                    } else if FileManager.default.fileExists(atPath: bookURL.path) {
+                        fullAudioPath = bookURL.path
+                    } else {
+                        fullAudioPath = jobURL.path
+                    }
                 } else {
                     fullAudioPath = nil
                 }

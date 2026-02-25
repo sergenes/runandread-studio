@@ -63,6 +63,15 @@ class ProviderSettingsViewModel {
     // UI state
     var premiumSectionExpanded: Bool = false
 
+    /// Whether voice loading should be allowed for the currently selected provider.
+    /// Note: OpenAI voices are static and can be listed without testing the key.
+    var canLoadVoices: Bool {
+        guard let providerId = selectedProviderId else { return false }
+        if providerManager.isLocalProvider(providerId) { return true }
+        if providerId == "openai" { return true }
+        return hasStoredKey
+    }
+
     // Computed properties for unified access (for SampleGenerationView compatibility)
     var allProviders: [any TTSProviderProtocol] {
         var providers: [any TTSProviderProtocol] = []
@@ -158,7 +167,9 @@ class ProviderSettingsViewModel {
         } else {
             selectedProviderType = .cloud
             selectedProviderId = defaultId
-            loadCloudProviderSettings()
+            Task {
+                await loadCloudProviderSettings()
+            }
         }
     }
 
@@ -176,7 +187,7 @@ class ProviderSettingsViewModel {
         Task { @MainActor in
             selectedProviderType = .cloud
             selectedProviderId = providerId
-            loadCloudProviderSettings()
+            await loadCloudProviderSettings()
 
             PreferencesManager.shared.defaultProviderId = providerId
         }
@@ -213,37 +224,43 @@ class ProviderSettingsViewModel {
 
     // MARK: - Cloud Provider Settings
 
-    private func loadCloudProviderSettings() {
+    private func loadCloudProviderSettings() async {
         guard let providerId = selectedProviderId,
               !providerManager.isLocalProvider(providerId) else {
             return
         }
 
-        Task { @MainActor in
-            // Load API key status
-            if let config = providerManager.getConfiguration(for: providerId) {
-                // Check if key is stored
-                hasStoredKey = (try? KeychainManager.shared.loadAPIKey(for: providerId)) != nil
+        // Load API key status
+        if let config = providerManager.getConfiguration(for: providerId) {
+            // Check if key is stored
+            hasStoredKey = KeychainManager.shared.hasAPIKey(for: providerId)
 
-                if hasStoredKey, let storedKey = try? KeychainManager.shared.loadAPIKey(for: providerId) {
-                    // Show prefix of stored key (first 10 chars)
-                    let prefix = String(storedKey.prefix(10))
-                    apiKey = "\(prefix)..."
-                    isAPIKeyReadOnly = true
-                } else {
-                    apiKey = ""
-                    isAPIKeyReadOnly = false
-                }
-
-                validationMessage = config.validationStatus == .valid ? "API key validated" : nil
-                validationSuccess = config.validationStatus == .valid
+            if hasStoredKey, let storedKey = try? KeychainManager.shared.loadAPIKey(for: providerId) {
+                // Show prefix of stored key (first 10 chars)
+                let prefix = String(storedKey.prefix(10))
+                apiKey = "\(prefix)..."
+                isAPIKeyReadOnly = true
             } else {
-                hasStoredKey = false
-                isAPIKeyReadOnly = false
                 apiKey = ""
+                isAPIKeyReadOnly = false
             }
 
-            // Clear cloud voices (will be loaded on demand)
+            validationMessage = config.validationStatus == .valid ? "API key validated" : nil
+            validationSuccess = config.validationStatus == .valid
+
+            // Auto-load voices whenever the provider can load them (per-session cached in ProviderManager).
+            if canLoadVoices {
+                await loadVoices()
+            }
+        } else {
+            hasStoredKey = false
+            isAPIKeyReadOnly = false
+            apiKey = ""
+            validationSuccess = false
+        }
+
+        // Clear cloud voices only if the provider can't load them (e.g. missing API key).
+        if !canLoadVoices {
             cloudVoices = []
             selectedCloudVoiceId = nil
         }
@@ -343,6 +360,11 @@ class ProviderSettingsViewModel {
         // Local providers load voices synchronously
         if providerManager.isLocalProvider(providerId) {
             loadLocalProviderSettings()
+            return
+        }
+
+        guard canLoadVoices else {
+            validationMessage = "Configure provider settings first"
             return
         }
 

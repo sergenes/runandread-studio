@@ -9,7 +9,7 @@ import Foundation
 
 struct ImportedDocument: Identifiable {
     let id = UUID()
-    let sourceURL: URL
+    let sourceURL: URL?
     let format: DocumentFormat
     var title: String
     var author: String?
@@ -19,6 +19,7 @@ struct ImportedDocument: Identifiable {
         case txt
         case epub
         case pdf
+        case clipboard // For text from clipboard
     }
 }
 
@@ -40,7 +41,7 @@ extension ImportedDocument {
             title: title,
             author: author,
             importedAt: Date(),
-            sourceFilePath: sourceURL.path,
+            sourceFilePath: sourceURL?.path ?? "",
             pages: pages,
             generationProfile: nil
         )

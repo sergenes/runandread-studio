@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import AppKit
 import OSLog
 
 private let logger = Logger.ingestion
@@ -70,5 +71,34 @@ class ImportViewModel {
     func reset() {
         importedDocument = nil
         errorMessage = nil
+    }
+
+    func importFromClipboard() {
+        Task {
+            isImporting = true
+            errorMessage = nil
+
+            // Get text from clipboard
+            let pasteboard = NSPasteboard.general
+            guard let text = pasteboard.string(forType: .string), !text.isEmpty else {
+                errorMessage = "No text found in clipboard"
+                isImporting = false
+                logger.warning("Clipboard import failed: no text")
+                return
+            }
+
+            // Create ImportedDocument from clipboard text
+            let document = ImportedDocument(
+                sourceURL: nil,
+                format: .clipboard,
+                title: "Untitled",
+                author: nil,
+                fullText: text
+            )
+
+            importedDocument = document
+            logger.info("Clipboard text imported: \(text.count) characters")
+            isImporting = false
+        }
     }
 }

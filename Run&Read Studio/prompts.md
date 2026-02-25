@@ -188,9 +188,18 @@ Begin only after confirming you understand the Milestone 5 tasks.
 
 Task 5.1
 
-## Milestone 5.1
+## Feat: 5.1
 
 Obey the rules from @rules.txt and implement the following:
 Add an option of the import/ import text from clipboard.
 When the user clicks existing import, show two options 1. From File (existing); 2. From Clipboard (new)
 When the user selects 2. From Clipboard, take text from the clipboard and open an Import Book dialog to let the user input title/author.
+
+- Create a new file in the project root called `feat_5_1_summary.md` similar to milestone summary 5.
+- In that file, briefly list:
+    - Completed features / views
+    - Key decisions made
+    - Any open questions or known limitations
+    - mermaid schemas if helpful
+
+Begin only after confirming you understand the tasks.

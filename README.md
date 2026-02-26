@@ -53,16 +53,12 @@ We believe that great literature and valuable information should be accessible t
 
 Experience the high-quality synthesis of O. Henry's "The Ransom of Red Chief," generated using the ElevenLabs model.
 
-- **Part 5**:  
-  <div><audio controls src="https://github.com/sergenes/runandread-studio/raw/refs/heads/main/assets/The_Ransom_of_Red_Chief_part5.mp3"></audio>   </div>
-  [Download Audio](https://github.com/sergenes/runandread-studio/raw/refs/heads/main/assets/The_Ransom_of_Red_Chief_part5.mp3)
+  [Download Audio Part 5](https://github.com/sergenes/runandread-studio/raw/refs/heads/main/assets/The_Ransom_of_Red_Chief_part5.mp3)
 
-- **Part 8**:  
-  <div><audio controls src="https://github.com/sergenes/runandread-studio/raw/refs/heads/main/assets/The_Ransom_of_Red_Chief_part8.mp3"></audio> </div> 
-  [Download Audio](https://github.com/sergenes/runandread-studio/raw/refs/heads/main/assets/The_Ransom_of_Red_Chief_part8.mp3)
+  [Download Audio Part 8](https://github.com/sergenes/runandread-studio/raw/refs/heads/main/assets/The_Ransom_of_Red_Chief_part8.mp3)
 
 Download the complete `.randr` packed book for mobile playback:  
-[The Ransom of Red Chief.randr](./assets/The_Ransom_of_Red_Chief.randr)
+  [Download The Ransom of Red Chief.randr](./assets/The_Ransom_of_Red_Chief.randr)
 
 ---
 

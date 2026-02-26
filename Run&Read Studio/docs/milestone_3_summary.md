@@ -754,7 +754,7 @@ xcodebuild build \
 
 ## Testing Scenarios & Acceptance Criteria
 
-**Complete Documentation**: See `TESTING_SCENARIOS_M3.md` for full details
+**Complete Documentation**: See `testing_scenarios_m3.md` for full details
 
 ### Test Scenario: First-Time Generation (Happy Path)
 

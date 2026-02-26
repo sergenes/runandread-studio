@@ -687,7 +687,40 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 
 ---
 
-## Future Enhancements (Post-v2)
+## Milestone 6: High-Quality Local Open-Source TTS (MLX, Kokoro)
+
+**Goal**: Integrate advanced open-source TTS models (like Kokoro-82M) using the MLX-Audio framework for high-quality, free, on-device synthesis optimized for Apple Silicon.
+
+### Objectives
+- Achieve near-premium audio quality with zero API costs.
+- Leverage Apple's MLX framework for efficient inference on M-series processors.
+- Support popular open-weights models like Kokoro-82M.
+
+### Tasks
+- [ ] **MLX-Audio Integration**:
+  - Integrate `mlx-audio` as a local dependency or via Swift-Python bridge.
+  - Implement inference engine for Kokoro-82M and similar small transformer models.
+- [ ] **Model Packaging**:
+  - Optimized weight storage for macOS application bundle.
+  - Support for external model downloads to keep initial app size small.
+- [ ] **Advanced Normalization**:
+  - Integrate `espeak-ng` or equivalent phonemizer for Kokoro (handling names and OOD words).
+  - Proper G2P (Grapheme-to-Phoneme) conversion logic.
+- [ ] **Performance Tuning**:
+  - Optimize for Unified Memory architecture.
+  - Support for quantization (4-bit/8-bit) to reduce RAM footprint.
+- [ ] **Local Synthesis UI**:
+  - Real-time generation feedback for local models.
+  - Hardware status monitoring (thermal throttling, memory usage).
+
+### Deliverables
+- Kokoro-82M synthesis working natively on Apple Silicon.
+- High-quality offline alternative to OpenAI/ElevenLabs.
+- Automatic handling of phoneme conversion for improved pronunciation.
+
+---
+
+## Future Enhancements (Post-v6)
 
 Ideas for future versions:
 - Cloud sync / multi-device support

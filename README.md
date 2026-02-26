@@ -40,25 +40,30 @@ We believe that great literature and valuable information should be accessible t
   - **Apple TTS**: Built-in, free, and offline-capable using system voices.
   - **Cloud Providers**: Integration with OpenAI and ElevenLabs for premium voice quality.
 
-### Examples (ElevenLabs TTS)
-
-Experience the high-quality synthesis of O. Henry's "The Ransom of Red Chief," generated using the ElevenLabs model.
-
-- **Part 5**:  
-  <audio controls src="https://github.com/sergenes/runandread-studio/blob/main/assets/The_Ransom_of_Red_Chief_part5.mp3"></audio>
-
-- **Part 8**:  
-  <audio controls src="https://github.com/sergenes/runandread-studio/blob/main/assets/The_Ransom_of_Red_Chief_part8.mp3"></audio>
-
-Download the complete `.randr` packed book for mobile playback:  
-[The Ransom of Red Chief.randr](./assets/The_Ransom_of_Red_Chief.randr)
-
 - **Workflow Management**:
   - **Starting Point Selection**: Choose exactly where to begin conversion (skip front matter).
   - **Sampling**: Generate short audio previews to verify voice and settings.
   - **Estimation**: Accurate time and cost estimates before starting full generation.
   - **Resumable Processing**: Pause and resume generation at any time without losing progress.
 - **Export Options**: Export to standard MP3 or the optimized `.randr` archive for mobile playback.
+
+---
+
+### Examples (ElevenLabs TTS)
+
+Experience the high-quality synthesis of O. Henry's "The Ransom of Red Chief," generated using the ElevenLabs model.
+
+- **Part 5**:  
+  <audio controls src="https://raw.githubusercontent.com/sergenes/runandread-studio/main/assets/The_Ransom_of_Red_Chief_part5.mp3"></audio>
+
+- **Part 8**:  
+  <audio controls src="https://raw.githubusercontent.com/sergenes/runandread-studio/main/assets/The_Ransom_of_Red_Chief_part8.mp3"></audio>
+
+
+Download the complete `.randr` packed book for mobile playback:  
+[The Ransom of Red Chief.randr](./assets/The_Ransom_of_Red_Chief.randr)
+
+---
 
 ## Development Process
 

@@ -12,6 +12,8 @@ struct MainView: View {
     @State private var importViewModel: ImportViewModel
     @State private var showingDeleteConfirmation = false
     @State private var bookToDelete: Book?
+    @State private var showingAbout = false
+    @State private var showingHelp = false
 
     init() {
         let fileSystemManager = FileSystemManager.shared
@@ -46,6 +48,12 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 900, minHeight: 600)
+        .sheet(isPresented: $showingAbout) {
+            AboutView()
+        }
+        .sheet(isPresented: $showingHelp) {
+            HelpView()
+        }
         .overlay {
             if showingDeleteConfirmation, let book = bookToDelete {
                 ZStack {
@@ -98,6 +106,26 @@ struct MainView: View {
                 showingDeleteConfirmation: $showingDeleteConfirmation,
                 bookToDelete: $bookToDelete
             )
+            
+            Divider()
+            
+            // Sidebar Footer
+            HStack(spacing: 12) {
+                Button(action: { showingHelp = true }) {
+                    Label("Help", systemImage: "questionmark.circle")
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.secondary)
+                
+                Spacer()
+                
+                Button(action: { showingAbout = true }) {
+                    Label("About", systemImage: "info.circle")
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.secondary)
+            }
+            .padding(12)
         }
         .frame(minWidth: 350, idealWidth: 400)
     }

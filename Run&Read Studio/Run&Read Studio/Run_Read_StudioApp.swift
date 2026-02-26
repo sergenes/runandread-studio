@@ -9,10 +9,33 @@ import SwiftUI
 
 @main
 struct Run_Read_StudioApp: App {
+    @State private var showingAbout = false
+    @State private var showingHelp = false
+    
     var body: some Scene {
         WindowGroup {
             MainView()
+                .sheet(isPresented: $showingAbout) {
+                    AboutView()
+                }
+                .sheet(isPresented: $showingHelp) {
+                    HelpView()
+                }
         }
         .defaultSize(width: 1200, height: 800)
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Run&Read Studio") {
+                    showingAbout = true
+                }
+            }
+            
+            CommandGroup(replacing: .help) {
+                Button("Run&Read Studio Help") {
+                    showingHelp = true
+                }
+                .keyboardShortcut("?", modifiers: .command)
+            }
+        }
     }
 }

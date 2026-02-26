@@ -39,6 +39,20 @@ We believe that great literature and valuable information should be accessible t
 - **Local & Cloud TTS**:
   - **Apple TTS**: Built-in, free, and offline-capable using system voices.
   - **Cloud Providers**: Integration with OpenAI and ElevenLabs for premium voice quality.
+
+### Examples (ElevenLabs TTS)
+
+Experience the high-quality synthesis of O. Henry's "The Ransom of Red Chief," generated using the ElevenLabs model.
+
+- **Part 5**:  
+  <audio controls src="./assets/The_Ransom_of_Red_Chief_part5.mp3"></audio>
+
+- **Part 8**:  
+  <audio controls src="./assets/The_Ransom_of_Red_Chief_part8.mp3"></audio>
+
+Download the complete `.randr` packed book for mobile playback:  
+[The Ransom of Red Chief.randr](./assets/The_Ransom_of_Red_Chief.randr)
+
 - **Workflow Management**:
   - **Starting Point Selection**: Choose exactly where to begin conversion (skip front matter).
   - **Sampling**: Generate short audio previews to verify voice and settings.

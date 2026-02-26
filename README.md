@@ -9,14 +9,14 @@
 Run&Read Studio is a professional macOS application designed for generating high-quality audiobooks from digital documents. It provides a comprehensive workflow for converting EPUB, PDF, and TXT files into audiobooks using both local and cloud-based Text-to-Speech (TTS) engines.
 
 <div align="center">
-  <img src="Run&Read Studio/Assets.xcassets/AppIcon.appiconset/app256.png" width="128" height="128" alt="Run&Read Studio Icon">
+  <img src="./assets/icon.png" width="128" height="128" alt="Run&Read Studio Icon">
 </div>
 
 ## Mobile Companion Apps
 
 <div align="center">
-  <img src="assets/screenshot_placeholder.png" width="600" alt="Run&Read Studio Screenshot Placeholder">
-  <p><em>[Screenshot Placeholder: Main Library and Synthesis Interface]</em></p>
+  <img src="./assets/screenshot.png" width="600" alt="Run&Read Studio Screenshot Placeholder">
+  <p><em>[Screenshot: Main Library and Synthesis Interface]</em></p>
 </div>
 
 Run&Read Studio exports audiobooks in the custom `.randr` format, optimized for the Run&Read mobile players. Download the player for your device:
@@ -27,8 +27,8 @@ Run&Read Studio exports audiobooks in the custom `.randr` format, optimized for 
 **Scan QR codes to download**
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/answersolutionsapps/runandread-ios/main/assets/apple_runandread_qr_code.png" width="150" alt="App Store QR code">&nbsp;&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/answersolutionsapps/runandread-android/main/app/src/main/res/drawable-nodpi/google_runandread_qr_code.png" width="150" alt="Google Play QR code">
+  <img src="./assets/apple_runandread_qr_code.png" width="150" alt="App Store QR code">&nbsp;&nbsp;&nbsp;
+  <img src="./assets/google_runandread_qr_code.png" width="150" alt="Google Play QR code">
 </div>
 
 ---
@@ -104,7 +104,7 @@ Thank you for choosing Run&Read. We hope our app enriches your daily routine by 
 
 ## Contributing
 
-Contributions are welcome. Please refer to the [Architecture Documentation](docs/spec.md) for coding guidelines before submitting a pull request.
+Contributions are welcome. Please refer to the [Architecture Documentation](./Run&Read Studio/docs/spec.md) for coding guidelines before submitting a pull request.
 
 ## Contact
 

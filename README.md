@@ -67,7 +67,7 @@ Run&Read Studio is built using modern macOS development practices, focusing on a
 ### Architecture
 The project follows **Domain-Driven Design (DDD)** principles and a **"Functional Core, Imperative Shell"** approach. It is implemented using SwiftUI with an MVVM pattern and utilizes Swift Concurrency (`async/await`) for long-running synthesis tasks.
 
-For a detailed technical overview, see the [Architecture Specification](docs/spec.md).
+For a detailed technical overview, see the [Architecture Specification](./Run&Read%20Studio/docs/spec.md).
 
 ### Roadmap & Milestones
 The development is structured into clear milestones, from foundational architecture to advanced export features.
@@ -80,7 +80,7 @@ The development is structured into clear milestones, from foundational architect
 - **Milestone 5**: Polish, Advanced Settings, and Performance Optimization (partly done).
 - **Milestone 6**: Support for local open-source TTS models (MLX, Kokoro-82M, etc.).
 
-Detailed progress can be tracked in the [Milestones Document](docs/milestones.md) and individual [Summary Reports](docs/).
+Detailed progress can be tracked in the [Milestones Document](./Run&Read%20Studio/docs/milestones.md) and individual [Summary Reports](docs/).
 
 ## Requirements
 
@@ -118,7 +118,7 @@ Contributions are welcome. Please refer to the [Architecture Documentation](./Ru
 
 ## Contact
 
-- **[Sergey N](https://www.linkedin.com/in/sergey-neskoromny/)** - Project Lead
+- **[Sergey N](https://www.linkedin.com/in/sergey-neskoromny/)**
 
 ## License
 

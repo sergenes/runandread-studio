@@ -9,15 +9,11 @@
 Run&Read Studio is a professional macOS application designed for generating high-quality audiobooks from digital documents. It provides a comprehensive workflow for converting EPUB, PDF, and TXT files into audiobooks using both local and cloud-based Text-to-Speech (TTS) engines.
 
 <div align="center">
-  <img src="./assets/icon.png" width="128" height="128" alt="Run&Read Studio Icon">
-</div>
-
-## Mobile Companion Apps
-
-<div align="center">
   <img src="./assets/screenshot.png" width="600" alt="Run&Read Studio Screenshot Placeholder">
   <p><em>[Screenshot: Main Library and Synthesis Interface]</em></p>
 </div>
+
+## Mobile Companion Apps
 
 Run&Read Studio exports audiobooks in the custom `.randr` format, optimized for the Run&Read mobile players. Download the player for your device:
 

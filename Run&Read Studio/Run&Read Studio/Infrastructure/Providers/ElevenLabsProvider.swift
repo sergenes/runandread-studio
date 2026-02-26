@@ -80,6 +80,9 @@ class ElevenLabsProvider: TTSProviderAdapter {
             throw ProviderError.noAPIKey
         }
 
+        // Note: ElevenLabs API does not support system prompts/instructions parameter
+        // If narration guidance is needed, it should be prepended to the text itself
+
         // Parse settings with defaults
         let modelId = settings["model_id"] ?? "eleven_monolingual_v1"
         let stability = Double(settings["stability"] ?? "0.5") ?? 0.5

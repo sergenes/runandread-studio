@@ -98,35 +98,37 @@ struct ExportView: View {
                 summarySection
                 
                 Spacer()
-                
-                // Export button
-                Button(action: {
-                    showingFilePicker = true
-                }) {
-                    HStack {
-                        Image(systemName: "square.and.arrow.up")
-                        Text("Export")
+                HStack {
+                    Spacer()
+                    // Export button
+                    Button(action: {
+                        showingFilePicker = true
+                    }) {
+                        HStack {
+                            Image(systemName: "square.and.arrow.up")
+                            Text("Export")
+                        }
+                        .frame(maxWidth: 250)
                     }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!viewModel.canExport)
-                .fileExporter(
-                    isPresented: $showingFilePicker,
-                    item: ExportItem(name: sanitizeFilename(book.title)),
-                    contentTypes: [.folder],
-                    defaultFilename: sanitizeFilename(book.title)
-                ) { result in
-                    switch result {
-                    case .success(let url):
-                        // Use the selected folder directly
-                        selectedDestination = url
-                    case .failure(let error):
-                        viewModel.errorMessage = error.localizedDescription
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!viewModel.canExport)
+                    .fileExporter(
+                        isPresented: $showingFilePicker,
+                        item: ExportItem(name: sanitizeFilename(book.title)),
+                        contentTypes: [.folder],
+                        defaultFilename: sanitizeFilename(book.title)
+                    ) { result in
+                        switch result {
+                        case .success(let url):
+                            // Use the selected folder directly
+                            selectedDestination = url
+                        case .failure(let error):
+                            viewModel.errorMessage = error.localizedDescription
+                        }
                     }
+                    Spacer()
                 }
-                
                 if let error = viewModel.errorMessage {
                     Text(error)
                         .font(.caption)
@@ -308,13 +310,13 @@ struct ExportView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
             
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(viewModel.exportedURLs, id: \.self) { url in
-                    Text(url.lastPathComponent)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
+//            VStack(alignment: .leading, spacing: 8) {
+//                ForEach(viewModel.exportedURLs, id: \.self) { url in
+//                    Text(url.lastPathComponent)
+//                        .font(.caption)
+//                        .foregroundColor(.secondary)
+//                }
+//            }
             
             Spacer()
             

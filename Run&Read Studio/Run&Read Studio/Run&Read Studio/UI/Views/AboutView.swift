@@ -153,7 +153,7 @@ struct AboutView: View {
     
     private func rateApp() {
         // Replace with actual App Store URL when available
-        if let url = URL(string: "macappstore://apps.apple.com/app/id6443477000?action=write-review") {
+        if let url = URL(string: "macappstore://apps.apple.com/app/run-read-studio-audiobooks/id6759672375?action=write-review") {
             NSWorkspace.shared.open(url)
         }
     }

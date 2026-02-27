@@ -1,10 +1,10 @@
 # App Store Publishing Copy (macOS)
 
 ## App Name (30 chars max)
-Run&Read Studio
+Run & Read Studio
 
 ## Subtitle (30 chars max)
-Audiobooks from PDF/EPUB/TXT
+Create your own audiobooks
 
 ## Promotional Text (140 chars max)
 Create audiobooks from PDF/EPUB/TXT. Free Apple TTS, premium voices optional. Preview samples, resume generation, export chaptered MP3.
@@ -30,3 +30,14 @@ Notes:
 
 ## Keywords (comma-separated)
 audiobook,tts,text to speech,pdf,epub,txt,offline,voice,narration,mp3,accessibility,reader
+
+## Screenshot / App Preview Overlay Text
+Library (books list):
+- Build your audiobook library.
+- Export MP3 and RANDR to your phone and listen on the run.
+- Look for iPhone companion 'Run & Read: Listen on the Go' app 
+
+Generating (dialog open):
+- Generate audio with Apple TTS or premium voices.
+- Take the finished MP3 and RANDR to your phone for listening on the run.
+- Look for iPhone companion 'Run & Read: Listen on the Go' app 

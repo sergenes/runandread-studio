@@ -111,6 +111,18 @@ Detailed progress can be tracked in the [Milestones Document](./Run&Read%20Studi
 3. Ensure you have a valid development team selected for code signing.
 4. Build and run the `Run&Read Studio` scheme.
 
+## Tag the release 
+  - After a successful upload, submitting to the review, tag the main branch to mark the release:
+    ```
+    git tag "x.y.z(build)" 
+    git push origin "x.y.z(build)"
+    ```
+  - Example for version 1.0, build 3:
+    ```
+    git tag "1.0(3)"
+    git push origin "1.0(3)"
+    ```
+
 ## Privacy & Security
 
 Run&Read Studio is designed with privacy in mind. Local synthesis using Apple TTS remains entirely on your device. For cloud providers (OpenAI/ElevenLabs), only the text segments required for synthesis are transmitted. API keys are stored securely in the macOS Keychain.

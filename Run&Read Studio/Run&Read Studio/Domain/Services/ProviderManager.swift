@@ -43,9 +43,11 @@ class ProviderManager {
         // Register cloud providers
         let openai = OpenAIProvider()
         let elevenlabs = ElevenLabsProvider()
+        let deepgram = DeepgramProvider()
 
         cloudProviders[openai.providerId] = openai
         cloudProviders[elevenlabs.providerId] = elevenlabs
+        cloudProviders[deepgram.providerId] = deepgram
 
         logger.info("Registered \(self.localProviders.count) local + \(self.cloudProviders.count) cloud TTS providers")
     }

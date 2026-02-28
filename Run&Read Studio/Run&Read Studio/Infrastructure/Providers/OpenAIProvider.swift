@@ -39,7 +39,7 @@ class OpenAIProvider: TTSProviderAdapter {
             Voice(
                 id: "alloy",
                 name: "Alloy",
-                description: "Balanced and neutral voice",
+                description: "Neutral, professional, clear, balanced",
                 language: "en",
                 gender: .neutral,
                 previewURL: nil
@@ -47,7 +47,7 @@ class OpenAIProvider: TTSProviderAdapter {
             Voice(
                 id: "echo",
                 name: "Echo",
-                description: "Warm and engaging voice",
+                description: "Male, warm, friendly, engaging, resonant",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -55,7 +55,7 @@ class OpenAIProvider: TTSProviderAdapter {
             Voice(
                 id: "fable",
                 name: "Fable",
-                description: "Clear and expressive voice",
+                description: "Neutral, energetic, expressive, warm",
                 language: "en",
                 gender: .neutral,
                 previewURL: nil
@@ -63,7 +63,7 @@ class OpenAIProvider: TTSProviderAdapter {
             Voice(
                 id: "onyx",
                 name: "Onyx",
-                description: "Deep and authoritative voice",
+                description: "Male, deep, authoritative, mature, experienced",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -71,7 +71,7 @@ class OpenAIProvider: TTSProviderAdapter {
             Voice(
                 id: "nova",
                 name: "Nova",
-                description: "Bright and energetic voice",
+                description: "Female, bright, energetic, young, engaging",
                 language: "en",
                 gender: .female,
                 previewURL: nil
@@ -79,7 +79,7 @@ class OpenAIProvider: TTSProviderAdapter {
             Voice(
                 id: "shimmer",
                 name: "Shimmer",
-                description: "Soft and gentle voice",
+                description: "Female, bright, cheerful, lively, vibrant",
                 language: "en",
                 gender: .female,
                 previewURL: nil
@@ -87,7 +87,7 @@ class OpenAIProvider: TTSProviderAdapter {
             Voice(
                 id: "coral",
                 name: "Coral",
-                description: "Cheerful and positive voice",
+                description: "Female, cheerful, vibrant, warm, expressive",
                 language: "en",
                 gender: .female,
                 previewURL: nil

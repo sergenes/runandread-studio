@@ -144,6 +144,8 @@ struct BookCard: View {
     }
 
     private func loadAudioStatus() {
+        // Invalidate cache to force fresh status check
+        BookAudioStatusService.shared.invalidateCache(for: book.id)
         audioStatus = BookAudioStatusService.shared.getStatus(for: book.id)
     }
     

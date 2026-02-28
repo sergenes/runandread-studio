@@ -164,11 +164,25 @@ class GenerationProgressViewModel {
             self.isGenerating = false
 
             logger.info("Generation completed")
+            
+            // Post notification to refresh UI
+            NotificationCenter.default.post(
+                name: .bookAudioUpdated,
+                object: nil,
+                userInfo: ["bookId": book.id.value.uuidString]
+            )
 
         } catch {
             logger.error("Generation failed: \(error.localizedDescription)")
             self.errorMessage = error.localizedDescription
             self.isGenerating = false
+            
+            // Post notification even on failure to update UI state
+            NotificationCenter.default.post(
+                name: .bookAudioUpdated,
+                object: nil,
+                userInfo: ["bookId": book.id.value.uuidString]
+            )
         }
     }
 
@@ -191,11 +205,25 @@ class GenerationProgressViewModel {
             self.isGenerating = false
 
             logger.info("Job resumed and completed")
+            
+            // Post notification to refresh UI
+            NotificationCenter.default.post(
+                name: .bookAudioUpdated,
+                object: nil,
+                userInfo: ["bookId": job.bookId.value.uuidString]
+            )
 
         } catch {
             logger.error("Resume failed: \(error.localizedDescription)")
             self.errorMessage = error.localizedDescription
             self.isGenerating = false
+            
+            // Post notification even on failure to update UI state
+            NotificationCenter.default.post(
+                name: .bookAudioUpdated,
+                object: nil,
+                userInfo: ["bookId": job.bookId.value.uuidString]
+            )
         }
     }
 
@@ -210,6 +238,15 @@ class GenerationProgressViewModel {
         do {
             try await pipeline.pauseJob()
             logger.info("Job paused successfully")
+            
+            // Post notification to refresh UI
+            if let job = job {
+                NotificationCenter.default.post(
+                    name: .bookAudioUpdated,
+                    object: nil,
+                    userInfo: ["bookId": job.bookId.value.uuidString]
+                )
+            }
 
         } catch {
             logger.error("Pause failed: \(error.localizedDescription)")
@@ -223,6 +260,8 @@ class GenerationProgressViewModel {
     /// Cancel the current job
     func cancelJob() async {
         logger.info("Cancelling job")
+        
+        let bookId = job?.bookId
 
         do {
             try await pipeline.cancelJob()
@@ -232,6 +271,15 @@ class GenerationProgressViewModel {
             self.job = nil
 
             logger.info("Job cancelled successfully")
+            
+            // Post notification to refresh UI
+            if let bookId = bookId {
+                NotificationCenter.default.post(
+                    name: .bookAudioUpdated,
+                    object: nil,
+                    userInfo: ["bookId": bookId.value.uuidString]
+                )
+            }
 
         } catch {
             logger.error("Cancel failed: \(error.localizedDescription)")

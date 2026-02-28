@@ -40,7 +40,7 @@ struct BookDetailView: View {
                         await checkForResumableJob()
                         loadAudioStatus()
                         loadStorageUsage()
-                        
+
                         // Post notification to refresh library
                         NotificationCenter.default.post(name: .bookAudioUpdated, object: nil, userInfo: ["bookId": book.id.value.uuidString])
                     }
@@ -76,10 +76,38 @@ struct BookDetailView: View {
                     Text("This will delete the existing audiobook and generate it again from scratch. This action cannot be undone.")
                 }
             }
-            .task {
+            .task(id: book.id) {
                 await checkForResumableJob()
                 loadAudioStatus()
                 loadStorageUsage()
+            }
+            .onChange(of: book.id) { _, _ in
+                // Refresh when book changes (user selects different book)
+                Task {
+                    await checkForResumableJob()
+                    loadAudioStatus()
+                    loadStorageUsage()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .bookTextUpdated)) { notification in
+                // Reload book when text is updated
+                if let bookIdString = notification.userInfo?["bookId"] as? String,
+                   bookIdString == book.id.value.uuidString {
+                    Task {
+                        await reloadBook()
+                    }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .bookAudioUpdated)) { notification in
+                // Reload audio status when audio is updated
+                if let bookIdString = notification.userInfo?["bookId"] as? String,
+                   bookIdString == book.id.value.uuidString {
+                    loadAudioStatus()
+                    loadStorageUsage()
+                    Task {
+                        await checkForResumableJob()
+                    }
+                }
             }
     }
 
@@ -315,6 +343,8 @@ struct BookDetailView: View {
     }
 
     private func loadAudioStatus() {
+        // Invalidate cache to force fresh status check
+        BookAudioStatusService.shared.invalidateCache(for: book.id)
         audioStatus = BookAudioStatusService.shared.getStatus(for: book.id)
     }
     
@@ -440,7 +470,7 @@ struct BookDetailView: View {
 
     private func configuredProfileView(profile: GenerationProfile) -> some View {
         VStack(spacing: 12) {
-            HStack {
+            HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Provider: \(profile.providerId)")
                         .font(.subheadline)
@@ -453,10 +483,10 @@ struct BookDetailView: View {
 
                 Spacer()
 
-                ActionButton(title: "Change", style: .secondary) {
+                Button("Voice Provider") {
                     showingSampleGeneration = true
                 }
-                .frame(width: 100)
+                .buttonStyle(.bordered)
             }
             .padding()
             .background(Color.appSurface.opacity(0.5))
@@ -482,10 +512,10 @@ struct BookDetailView: View {
                 .font(.subheadline)
                 .foregroundColor(.appPrimary.opacity(0.7))
 
-            ActionButton(title: "Generate Sample", style: .primary) {
+            Button("Voice Provider") {
                 showingSampleGeneration = true
             }
-            .frame(width: 180)
+            .buttonStyle(.borderedProminent)
         }
         .padding()
         .background(Color.appSurface.opacity(0.5))
@@ -557,6 +587,18 @@ struct BookDetailView: View {
             }
         } catch {
             // Silently fail - no resumable job found
+        }
+    }
+
+    private func reloadBook() async {
+        do {
+            let repository = BookRepository()
+            let updatedBook = try repository.load(bookId: book.id)
+            await MainActor.run {
+                book = updatedBook
+            }
+        } catch {
+            print("Failed to reload book: \(error)")
         }
     }
 }
@@ -646,6 +688,10 @@ private struct PageCard: View {
 
     @State private var playbackViewModel = PagePlaybackViewModel()
     @State private var pageAudioStatus: PageAudioStatus?
+    @State private var isEditing = false
+    @State private var editedText: String = ""
+    @State private var isSaving = false
+    @State private var saveError: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -707,16 +753,77 @@ private struct PageCard: View {
                         .padding(.horizontal, 12)
                 }
 
-                ScrollView {
-                    Text(page.text)
+                // Edit/Save toolbar
+                HStack {
+                    Spacer()
+
+                    if isEditing {
+                        Button("Cancel") {
+                            isEditing = false
+                            editedText = page.text
+                            saveError = nil
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(isSaving)
+
+                        Button("Save") {
+                            saveEditedText()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isSaving || editedText == page.text)
+
+                        if isSaving {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                                .frame(width: 20, height: 20)
+                        }
+                    } else {
+                        Button("Edit") {
+                            isEditing = true
+                            editedText = page.text
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+
+                // Error message
+                if let error = saveError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 4)
+                }
+
+                // Text content (read-only or editable)
+                if isEditing {
+                    TextEditor(text: $editedText)
                         .font(.system(.body, design: .serif))
                         .foregroundColor(.appPrimary.opacity(0.8))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                        .frame(height: 200)
+                        .padding(8)
+                        .background(Color.appSurface.opacity(0.5))
+                        .cornerRadius(4)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4)
+                                .stroke(Color.accentColor, lineWidth: 2)
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 12)
+                } else {
+                    ScrollView {
+                        Text(page.text)
+                            .font(.system(.body, design: .serif))
+                            .foregroundColor(.appPrimary.opacity(0.8))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                    }
+                    .frame(height: 200) // ~10 lines
+                    .background(Color.appSurface.opacity(0.5))
                 }
-                .frame(height: 200) // ~10 lines
-                .background(Color.appSurface.opacity(0.5))
             }
         }
         .cornerRadius(8)
@@ -727,16 +834,58 @@ private struct PageCard: View {
         .onAppear {
             loadPageAudioStatus()
             playbackViewModel.loadSegments(for: page.bookId, pageNumber: page.pageNumber)
+            editedText = page.text
         }
-        .onChange(of: isExpanded) { newValue in
+        .onChange(of: isExpanded) { _, newValue in
             if !newValue {
                 playbackViewModel.stop()
+                isEditing = false
+                saveError = nil
             }
         }
     }
 
     private func loadPageAudioStatus() {
         pageAudioStatus = PageAudioStatusService.shared.getStatus(for: page.bookId, pageNumber: page.pageNumber)
+    }
+
+    private func saveEditedText() {
+        guard editedText != page.text else { return }
+
+        isSaving = true
+        saveError = nil
+
+        Task {
+            do {
+                // Load the full book
+                let repository = BookRepository()
+                var book = try repository.load(bookId: page.bookId)
+
+                // Find and update the page
+                if let index = book.pages.firstIndex(where: { $0.id == page.id }) {
+                    book.pages[index].text = editedText
+
+                    // Save the updated book
+                    try repository.save(book)
+
+                    // Update UI
+                    await MainActor.run {
+                        isSaving = false
+                        isEditing = false
+
+                        // Post notification to refresh the view
+                        NotificationCenter.default.post(name: .bookTextUpdated, object: nil, userInfo: ["bookId": book.id.value.uuidString, "pageId": page.id.value.uuidString])
+                    }
+                } else {
+                    throw NSError(domain: "PageCard", code: 1, userInfo: [NSLocalizedDescriptionKey: "Page not found in book"])
+                }
+            } catch {
+                await MainActor.run {
+                    isSaving = false
+                    saveError = "Failed to save: \(error.localizedDescription)"
+                }
+            }
+        }
     }
 }
 

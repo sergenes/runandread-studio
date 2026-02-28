@@ -46,21 +46,31 @@ class LAMEEncoder {
             // Set up a periodic progress update during encoding
             // Since SwiftLameEncoder doesn't have a progress callback, we'll use a timer
             // to provide updates so the UI doesn't look frozen.
-            let progressTask = Task {
+            let progressTask = Task.detached {
                 var progress = 0.0
                 while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 500_000_000) // 0.5s
+                    try? await Task.sleep(nanoseconds: 1_000_000_000) // 1.0s (reduced frequency)
                     if progress < 0.95 {
-                        progress += 0.02
-                        progressHandler?(progress)
+                        progress += 0.05 // Faster increment
+                        // Dispatch to MainActor to avoid blocking
+                        await MainActor.run {
+                            progressHandler?(progress)
+                        }
                     }
                 }
             }
 
-            try await encoder.encode(priority: .userInitiated)
+            // Run encoding on a detached task to avoid blocking
+            try await Task.detached(priority: .userInitiated) {
+                try await encoder.encode(priority: .userInitiated)
+            }.value
+            
             progressTask.cancel()
             
-            progressHandler?(1.0)
+            // Final progress update on MainActor
+            await MainActor.run {
+                progressHandler?(1.0)
+            }
             logger.info("LAME encoding completed successfully")
         } catch {
             logger.error("SwiftLAME failed: \(String(describing: error))")

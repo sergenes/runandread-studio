@@ -421,6 +421,8 @@ struct ProviderSettingsView: View {
             openAISettings
         } else if viewModel.selectedProviderId == "elevenlabs" {
             elevenLabsSettings
+        } else if viewModel.selectedProviderId == "deepgram" {
+            deepgramSettings
         }
     }
 
@@ -493,6 +495,59 @@ struct ProviderSettingsView: View {
 
                 Toggle("Use Speaker Boost", isOn: $viewModel.elevenLabsUseSpeakerBoost)
                     .font(.caption)
+            }
+        }
+    }
+
+    private var deepgramSettings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Deepgram Settings")
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundColor(.primary)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Encoding")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                Picker("Encoding", selection: $viewModel.deepgramEncoding) {
+                    Text("MP3").tag("mp3")
+                    Text("Linear PCM").tag("linear16")
+                    Text("Opus").tag("opus")
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Sample Rate")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                Picker("Sample Rate", selection: $viewModel.deepgramSampleRate) {
+                    Text("16 kHz").tag(16000)
+                    Text("24 kHz").tag(24000)
+                    Text("48 kHz").tag(48000)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Bitrate")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                Picker("Bitrate", selection: $viewModel.deepgramBitrate) {
+                    Text("64 kbps").tag(64000)
+                    Text("128 kbps").tag(128000)
+                    Text("192 kbps").tag(192000)
+                    Text("256 kbps").tag(256000)
+                }
+                .pickerStyle(.segmented)
             }
         }
     }

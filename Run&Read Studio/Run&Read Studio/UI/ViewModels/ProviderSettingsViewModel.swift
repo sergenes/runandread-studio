@@ -59,6 +59,9 @@ class ProviderSettingsViewModel {
     var elevenLabsSimilarityBoost: Double = 0.75
     var elevenLabsStyle: Double = 0.0
     var elevenLabsUseSpeakerBoost: Bool = true
+    var deepgramEncoding: String = "mp3"
+    var deepgramSampleRate: Int = 24000
+    var deepgramBitrate: Int = 128000
 
     // UI state
     var premiumSectionExpanded: Bool = false
@@ -426,6 +429,11 @@ class ProviderSettingsViewModel {
             settings["similarity_boost"] = String(elevenLabsSimilarityBoost)
             settings["style"] = String(elevenLabsStyle)
             settings["use_speaker_boost"] = String(elevenLabsUseSpeakerBoost)
+
+        case "deepgram":
+            settings["encoding"] = deepgramEncoding
+            settings["sample_rate"] = String(deepgramSampleRate)
+            settings["bitrate"] = String(deepgramBitrate)
 
         default:
             break

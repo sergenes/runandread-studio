@@ -39,7 +39,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-asteria-en",
                 name: "Asteria",
-                description: "Warm and engaging voice",
+                description: "Female, warm, friendly, conversational, natural",
                 language: "en",
                 gender: .female,
                 previewURL: nil
@@ -47,7 +47,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-luna-en",
                 name: "Luna",
-                description: "Calm and professional voice",
+                description: "Female, professional, calm, business-appropriate",
                 language: "en",
                 gender: .female,
                 previewURL: nil
@@ -55,7 +55,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-stella-en",
                 name: "Stella",
-                description: "Clear and expressive voice",
+                description: "Female, energetic, clear, expressive, dynamic",
                 language: "en",
                 gender: .female,
                 previewURL: nil
@@ -63,7 +63,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-athena-en",
                 name: "Athena",
-                description: "Confident and authoritative voice",
+                description: "Female, clear, confident, authoritative, professional",
                 language: "en",
                 gender: .female,
                 previewURL: nil
@@ -71,7 +71,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-hera-en",
                 name: "Hera",
-                description: "Sophisticated and refined voice",
+                description: "Female, sophisticated, refined, elegant, mature",
                 language: "en",
                 gender: .female,
                 previewURL: nil
@@ -79,7 +79,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-orion-en",
                 name: "Orion",
-                description: "Strong and commanding voice",
+                description: "Male, strong, commanding, confident, authoritative",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -87,7 +87,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-arcas-en",
                 name: "Arcas",
-                description: "Warm and friendly voice",
+                description: "Male, warm, friendly, approachable, conversational",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -95,7 +95,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-perseus-en",
                 name: "Perseus",
-                description: "Dynamic and energetic voice",
+                description: "Male, dynamic, energetic, engaging, youthful",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -103,7 +103,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-angus-en",
                 name: "Angus",
-                description: "Reliable and trustworthy voice",
+                description: "Male, reliable, trustworthy, steady, professional",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -111,7 +111,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-orpheus-en",
                 name: "Orpheus",
-                description: "Smooth and articulate voice",
+                description: "Male, smooth, articulate, refined, eloquent",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -119,7 +119,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-helios-en",
                 name: "Helios",
-                description: "Bright and uplifting voice",
+                description: "Male, bright, uplifting, cheerful, positive",
                 language: "en",
                 gender: .male,
                 previewURL: nil
@@ -127,7 +127,7 @@ class DeepgramProvider: TTSProviderAdapter {
             Voice(
                 id: "aura-zeus-en",
                 name: "Zeus",
-                description: "Powerful and resonant voice",
+                description: "Male, powerful, resonant, deep, commanding",
                 language: "en",
                 gender: .male,
                 previewURL: nil

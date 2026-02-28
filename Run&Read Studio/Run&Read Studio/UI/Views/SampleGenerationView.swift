@@ -112,29 +112,33 @@ struct SampleGenerationView: View {
 
                         Picker("Voice", selection: $providerViewModel.selectedVoiceId) {
                             ForEach(providerViewModel.availableVoices) { voice in
-                                Text(voice.name).tag(voice.id as String?)
+                                if let d = voice.description {
+                                    Text("\(voice.name) - \(d)").tag(voice.id as String?)
+                                } else {
+                                    Text("\(voice.name)").tag(voice.id as String?)
+                                }
                             }
                         }
                         .pickerStyle(.menu)
                         .frame(maxWidth: .infinity)
                     }
 
-                    // Speed Slider
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Speed")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Spacer()
-                            Text(String(format: "%.2fx", providerViewModel.voiceSpeed))
-                                .font(.caption)
-                                .foregroundColor(.primary)
-                                .monospacedDigit()
-                        }
-
-                        Slider(value: $providerViewModel.voiceSpeed, in: 0.25...4.0, step: 0.05)
+                    
+                }
+                // Speed Slider
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Speed")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        Text(String(format: "%.2fx", providerViewModel.voiceSpeed))
+                            .font(.caption)
+                            .foregroundColor(.primary)
+                            .monospacedDigit()
                     }
-                    .frame(width: 180)
+
+                    Slider(value: $providerViewModel.voiceSpeed, in: 0.25...4.0, step: 0.05)
                 }
             } else {
                 HStack {

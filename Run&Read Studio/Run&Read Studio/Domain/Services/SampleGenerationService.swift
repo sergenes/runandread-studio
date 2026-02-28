@@ -24,6 +24,39 @@ class SampleGenerationService {
 
     // MARK: - Sample Generation
 
+    /// Generate a sample audio from custom text
+    /// - Parameters:
+    ///   - customText: The text to synthesize
+    ///   - providerId: TTS provider to use
+    ///   - voiceId: Voice ID to use
+    ///   - settings: Provider-specific settings (for cloud) or LocalTTSSettings (for local)
+    /// - Returns: Generated sample with audio and metrics
+    func generateSample(
+        customText: String,
+        providerId: String,
+        voiceId: String,
+        settings: [String: String]
+    ) async throws -> GeneratedSample {
+        logger.info("Generating sample from custom text: \(customText.count) characters")
+
+        // Check if local or cloud provider
+        if providerManager.isLocalProvider(providerId) {
+            return try await generateLocalSample(
+                customText: customText,
+                providerId: providerId,
+                voiceId: voiceId,
+                settings: settings
+            )
+        } else {
+            return try await generateCloudSample(
+                customText: customText,
+                providerId: providerId,
+                voiceId: voiceId,
+                settings: settings
+            )
+        }
+    }
+
     /// Generate a sample audio from a book excerpt
     /// - Parameters:
     ///   - book: The book to sample from
@@ -125,6 +158,55 @@ class SampleGenerationService {
         )
     }
 
+    private func generateLocalSample(
+        customText: String,
+        providerId: String,
+        voiceId: String,
+        settings: [String: String]
+    ) async throws -> GeneratedSample {
+        // Get local provider and voice
+        guard let provider = providerManager.getLocalProvider(for: providerId) else {
+            throw SampleGenerationError.providerNotFound
+        }
+
+        let voices = provider.fetchVoices()
+        guard let voice = voices.first(where: { $0.id == voiceId }) else {
+            throw SampleGenerationError.voiceNotFound
+        }
+
+        // Normalize text
+        let presetString = PreferencesManager.shared.normalizationPreset
+        let preset: NormalizationPreset = presetString == "literal" ? .literal : .narrationFriendly
+        let normalizedText = textNormalizationService.normalize(customText, preset: preset)
+
+        // Parse local settings
+        let localSettings = LocalTTSSettings(
+            rate: Float(settings["rate"] ?? "1.0") ?? 1.0,
+            pitch: Float(settings["pitch"] ?? "0.0") ?? 0.0,
+            volume: Float(settings["volume"] ?? "0.8") ?? 0.8
+        )
+
+        // Synthesize locally
+        let result = try await provider.synthesize(
+            text: normalizedText,
+            voice: voice,
+            settings: localSettings
+        )
+
+        // Load audio file data
+        let audioData = try Data(contentsOf: result.audioFileURL)
+
+        return GeneratedSample(
+            audioData: audioData,
+            text: normalizedText,
+            rawText: customText,
+            voice: voice,
+            providerType: .local(provider),
+            duration: result.durationSeconds,
+            cost: nil
+        )
+    }
+
     // MARK: - Cloud Provider Sample Generation
 
     private func generateCloudSample(
@@ -174,6 +256,51 @@ class SampleGenerationService {
             audioData: result.audioData,
             text: normalizedText,
             rawText: rawText,
+            voice: voice,
+            providerType: .cloud(provider),
+            duration: result.durationSeconds,
+            cost: cost
+        )
+    }
+
+    private func generateCloudSample(
+        customText: String,
+        providerId: String,
+        voiceId: String,
+        settings: [String: String]
+    ) async throws -> GeneratedSample {
+        // Get cloud provider and voice
+        guard let provider = providerManager.getCloudProvider(for: providerId) else {
+            throw SampleGenerationError.providerNotFound
+        }
+
+        let voices = try await provider.fetchVoices()
+        guard let voice = voices.first(where: { $0.id == voiceId }) else {
+            throw SampleGenerationError.voiceNotFound
+        }
+
+        // Normalize text
+        let presetString = PreferencesManager.shared.normalizationPreset
+        let preset: NormalizationPreset = presetString == "literal" ? .literal : .narrationFriendly
+        let normalizedText = textNormalizationService.normalize(customText, preset: preset)
+
+        // Synthesize via cloud API
+        let result = try await provider.synthesize(
+            text: normalizedText,
+            voice: voice,
+            settings: settings
+        )
+
+        // Calculate cost
+        let cost = calculateCost(
+            characterCount: normalizedText.count,
+            pricingModel: provider.pricingModel
+        )
+
+        return GeneratedSample(
+            audioData: result.audioData,
+            text: normalizedText,
+            rawText: customText,
             voice: voice,
             providerType: .cloud(provider),
             duration: result.durationSeconds,

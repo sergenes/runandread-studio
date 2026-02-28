@@ -23,7 +23,7 @@ struct SampleGenerationView: View {
         VStack(spacing: 0) {
             // Header
             HStack {
-                Text("Generate Sample & Estimate")
+                Text("Voice Provider")
                     .font(.title2)
                     .fontWeight(.semibold)
                     .foregroundColor(.primary)
@@ -39,37 +39,33 @@ struct SampleGenerationView: View {
 
             Divider()
 
-            // Content
+            // Main Content (scrollable)
             ScrollView {
-                VStack(spacing: 24) {
-                    // Provider Selection
+                VStack(spacing: 20) {
+                    // Provider & Voice Selection (compact)
                     providerSection
 
-                    // Excerpt Selection
-                    excerptSection
+                    // Sample Text Editor (compact)
+                    sampleTextSection
 
                     // Generate Button
                     generateSection
 
-                    // Sample Playback
-                    if let sample = viewModel.generatedSample {
-                        samplePlaybackSection(sample: sample)
-                    }
-
-                    // Estimates
-                    if viewModel.estimatedDuration != nil {
-                        estimatesSection
-                    }
-
-                    // Apply Settings
-                    if viewModel.generatedSample != nil {
-                        applySettingsSection
+                    // Generated Samples List
+                    if !viewModel.generatedSamples.isEmpty {
+                        samplesListSection
                     }
                 }
                 .padding()
             }
+
+            // Static Footer (always visible at bottom)
+            if viewModel.estimatedDuration != nil || viewModel.selectedSampleIndex != nil {
+                Divider()
+                footerSection
+            }
         }
-        .frame(width: 700, height: 800)
+        .frame(width: 650, height: 750)
         .background(Color(nsColor: .windowBackgroundColor))
         .task {
             // Sync with provider settings
@@ -91,11 +87,8 @@ struct SampleGenerationView: View {
     // MARK: - Provider Section
 
     private var providerSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("TTS Provider")
-                .font(.headline)
-                .foregroundColor(.primary)
-
+        VStack(alignment: .leading, spacing: 16) {
+            // Provider picker
             Picker("Provider", selection: $providerViewModel.selectedProviderId) {
                 ForEach(providerViewModel.allProviders, id: \.providerId) { provider in
                     Text(provider.providerName).tag(provider.providerId as String?)
@@ -108,59 +101,57 @@ struct SampleGenerationView: View {
                 }
             }
 
-            // Voice Selection
+            // Voice and Speed in a horizontal layout
             if !providerViewModel.availableVoices.isEmpty {
-                Divider()
+                HStack(spacing: 16) {
+                    // Voice Selection
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Voice")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Voice")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-
-                    Picker("Voice", selection: $providerViewModel.selectedVoiceId) {
-                        ForEach(providerViewModel.availableVoices) { voice in
-                            Text(voice.name).tag(voice.id as String?)
+                        Picker("Voice", selection: $providerViewModel.selectedVoiceId) {
+                            ForEach(providerViewModel.availableVoices) { voice in
+                                Text(voice.name).tag(voice.id as String?)
+                            }
                         }
+                        .pickerStyle(.menu)
+                        .frame(maxWidth: .infinity)
                     }
-                    .pickerStyle(.menu)
+
+                    // Speed Slider
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Speed")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Text(String(format: "%.2fx", providerViewModel.voiceSpeed))
+                                .font(.caption)
+                                .foregroundColor(.primary)
+                                .monospacedDigit()
+                        }
+
+                        Slider(value: $providerViewModel.voiceSpeed, in: 0.25...4.0, step: 0.05)
+                    }
+                    .frame(width: 180)
                 }
             } else {
                 HStack {
                     Text(providerViewModel.canLoadVoices ? "No voices loaded yet" : "Configure provider settings first")
-                        .font(.subheadline)
+                        .font(.caption)
                         .foregroundColor(.secondary)
 
                     Spacer()
 
-                    ActionButton(
-                        title: providerViewModel.isLoadingVoices ? "Loading..." : "Load Voices",
-                        style: .secondary
-                    ) {
+                    Button(providerViewModel.isLoadingVoices ? "Loading..." : "Load Voices") {
                         Task {
                             await providerViewModel.loadVoices()
                         }
                     }
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
                     .disabled(providerViewModel.isLoadingVoices || !providerViewModel.canLoadVoices)
-                }
-            }
-
-            // Speed Slider
-            if !providerViewModel.availableVoices.isEmpty {
-                Divider()
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Speed")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                        Spacer()
-                        Text(String(format: "%.2fx", providerViewModel.voiceSpeed))
-                            .font(.subheadline)
-                            .foregroundColor(.primary)
-                            .monospacedDigit()
-                    }
-
-                    Slider(value: $providerViewModel.voiceSpeed, in: 0.25...4.0, step: 0.25)
                 }
             }
         }
@@ -169,84 +160,57 @@ struct SampleGenerationView: View {
         .cornerRadius(8)
     }
 
-    // MARK: - Excerpt Section
+    // MARK: - Sample Text Section
 
-    private var excerptSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Sample Excerpt")
-                .font(.headline)
-                .foregroundColor(.primary)
+    private var sampleTextSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Sample Text")
+                .font(.caption)
+                .foregroundColor(.secondary)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Location")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+            TextEditor(text: $viewModel.sampleText)
+                .font(.system(.body, design: .serif))
+                .frame(height: 100)
+                .padding(8)
+                .background(Color.surface)
+                .cornerRadius(6)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                )
 
-                Picker("Location", selection: $viewModel.selectedExcerptLocation) {
-                    Text("Start of Book").tag(ExcerptLocation.bookStart)
-
-                    ForEach(viewModel.book.pages.indices, id: \.self) { index in
-                        Text("Page \(index + 1)")
-                            .tag(ExcerptLocation.page(index))
-                    }
-                }
-                .pickerStyle(.menu)
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Target Duration")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Text("\(Int(viewModel.targetDuration))s")
-                        .font(.subheadline)
-                        .foregroundColor(.primary)
-                        .monospacedDigit()
-                }
-
-                Slider(value: $viewModel.targetDuration, in: 30...120, step: 15)
-
-                Text("Sample will be approximately \(Int(viewModel.targetDuration)) seconds")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
+            Text("\(viewModel.sampleText.count) characters")
+                .font(.caption2)
+                .foregroundColor(.secondary)
         }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
     }
 
     // MARK: - Generate Section
 
     private var generateSection: some View {
-        VStack(spacing: 12) {
-            ActionButton(
-                title: viewModel.isGenerating ? "Generating..." : "Generate Sample",
-                style: .primary
-            ) {
+        VStack(spacing: 8) {
+            Button(action: {
                 // Update settings from provider view model
                 viewModel.providerSettings = providerViewModel.currentSettings()
 
                 Task {
                     await viewModel.generateSample()
                 }
-            }
-            .frame(width: 200)
-            .disabled(viewModel.isGenerating || viewModel.selectedProviderId == nil || viewModel.selectedVoiceId == nil)
-
-            // Progress indicator
-            if let progress = viewModel.generationProgress {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(progress)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+            }) {
+                HStack(spacing: 6) {
+                    if viewModel.isGenerating {
+                        ProgressView()
+                            .controlSize(.small)
+                            .scaleEffect(0.8)
+                    } else {
+                        Image(systemName: "waveform")
+                    }
+                    Text(viewModel.isGenerating ? "Generating..." : "Generate Sample")
                 }
+                .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.borderedProminent)
+            .disabled(viewModel.isGenerating || viewModel.selectedProviderId == nil || viewModel.selectedVoiceId == nil)
 
             if let error = viewModel.errorMessage {
                 Text(error)
@@ -256,135 +220,214 @@ struct SampleGenerationView: View {
         }
     }
 
-    // MARK: - Sample Playback Section
+    // MARK: - Samples List Section
 
-    private func samplePlaybackSection(sample: GeneratedSample) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Sample Audio")
-                .font(.headline)
-                .foregroundColor(.primary)
-
-            AudioPlayerView(
-                audioData: sample.audioData,
-                title: "Sample from \(viewModel.book.title)"
-            )
-            .background(Color.surface.opacity(0.5))
-            .cornerRadius(8)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Sample Text")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-
-                    Spacer()
-
-                    Text("\(sample.text.count) characters")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-
-                ScrollView {
-                    Text(sample.text)
-                        .font(.body)
-                        .foregroundColor(.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                        .background(Color.surface.opacity(0.5))
-                        .cornerRadius(4)
-                }
-                .frame(height: 120)
-            }
-        }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
-    }
-
-    // MARK: - Estimates Section
-
-    private var estimatesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Full Book Estimates")
-                .font(.headline)
-                .foregroundColor(.primary)
-
-            VStack(spacing: 12) {
-                if let duration = viewModel.estimatedDuration {
-                    estimateRow(
-                        icon: "clock",
-                        label: "Audio Duration",
-                        value: viewModel.formattedDuration(duration)
-                    )
-                }
-
-                if let cost = viewModel.estimatedCost {
-                    estimateRow(
-                        icon: "dollarsign.circle",
-                        label: "Estimated Cost",
-                        value: viewModel.formattedCost(cost)
-                    )
-                }
-
-                if let wallTime = viewModel.estimatedWallTime {
-                    estimateRow(
-                        icon: "hourglass",
-                        label: "Processing Time",
-                        value: viewModel.formattedTimeRange(wallTime)
-                    )
-                }
-            }
-        }
-        .padding()
-        .background(Color.surface)
-        .cornerRadius(8)
-    }
-
-    private func estimateRow(icon: String, label: String, value: String) -> some View {
-        HStack {
-            Image(systemName: icon)
-                .foregroundColor(.accentColor)
-                .frame(width: 24)
-
-            Text(label)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-
-            Spacer()
-
-            Text(value)
+    private var samplesListSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Samples")
                 .font(.subheadline)
                 .fontWeight(.medium)
-                .foregroundColor(.primary)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.surface.opacity(0.5))
-        .cornerRadius(6)
-    }
-
-    // MARK: - Apply Settings Section
-
-    private var applySettingsSection: some View {
-        VStack(spacing: 12) {
-            Text("These settings will be used for full book generation")
-                .font(.caption)
                 .foregroundColor(.secondary)
 
-            ActionButton(
-                title: "Use These Settings",
-                style: .primary
-            ) {
+            VStack(spacing: 8) {
+                ForEach(Array(viewModel.generatedSamples.enumerated()), id: \.offset) { index, sample in
+                    sampleCard(sample: sample, index: index)
+                }
+            }
+        }
+    }
+
+    private func sampleCard(sample: GeneratedSample, index: Int) -> some View {
+        let isSelected = viewModel.selectedSampleIndex == index
+
+        return Button(action: {
+            viewModel.selectSample(at: index)
+        }) {
+            HStack(spacing: 10) {
+                // Large checkmark
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundColor(isSelected ? .accentColor : .secondary)
+                    .font(.system(size: 22))
+
+                VStack(spacing: 6) {
+                    // Header row
+                    HStack(spacing: 8) {
+                        Text(sample.voice.name)
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                            .foregroundColor(.primary)
+
+                        Spacer()
+
+                        Text(sample.providerType.providerName)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+
+                        if let cost = sample.cost {
+                            Text("•")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+
+                            Text(viewModel.formattedCost(cost))
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+
+                    // Compact Audio Player
+                    CompactAudioPlayerView(
+                        audioData: sample.audioData
+                    )
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity)
+            .background(isSelected ? Color.accentColor.opacity(0.08) : Color.surface)
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: isSelected ? 2 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Compact Audio Player
+
+    private struct CompactAudioPlayerView: View {
+        let audioData: Data
+
+        @State private var player = AudioPlayer()
+
+        var body: some View {
+            HStack(spacing: 8) {
+                // Play/Pause Button (small)
+                Button(action: {
+                    if player.isPlaying {
+                        player.pause()
+                    } else {
+                        if player.currentTime >= player.duration {
+                            player.seek(to: 0)
+                        }
+                        player.play()
+                    }
+                }) {
+                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 24))
+                        .foregroundColor(.accentColor)
+                }
+                .buttonStyle(.plain)
+                .disabled(!player.isReady)
+
+                if player.isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.7)
+                }
+
+                if player.isReady {
+                    VStack(spacing: 2) {
+                        // Progress slider
+                        Slider(
+                            value: Binding(
+                                get: { player.currentTime },
+                                set: { player.seek(to: $0) }
+                            ),
+                            in: 0...max(player.duration, 0.1)
+                        )
+                        .disabled(!player.isReady)
+
+                        // Time labels
+                        HStack {
+                            Text(formatTime(player.currentTime))
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .monospacedDigit()
+
+                            Spacer()
+
+                            Text(formatTime(player.duration))
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .onAppear {
+                player.loadAudio(data: audioData)
+            }
+            .onDisappear {
+                player.stop()
+            }
+        }
+
+        private func formatTime(_ seconds: Double) -> String {
+            let minutes = Int(seconds) / 60
+            let secs = Int(seconds) % 60
+            return String(format: "%d:%02d", minutes, secs)
+        }
+    }
+
+    // MARK: - Footer Section (Static)
+
+    private var footerSection: some View {
+        VStack(spacing: 12) {
+            // Estimates row (compact)
+            if let duration = viewModel.estimatedDuration {
+                HStack(spacing: 20) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock")
+                            .foregroundColor(.secondary)
+                            .imageScale(.small)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Duration")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                            Text(viewModel.formattedDuration(duration))
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                                .foregroundColor(.primary)
+                        }
+                    }
+
+                    if let cost = viewModel.estimatedCost {
+                        HStack(spacing: 6) {
+                            Image(systemName: "dollarsign.circle")
+                                .foregroundColor(.secondary)
+                                .imageScale(.small)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Cost")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                Text(viewModel.formattedCost(cost))
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                    .foregroundColor(.primary)
+                            }
+                        }
+                    }
+
+                    Spacer()
+                }
+                .padding(.horizontal)
+            }
+
+            // Action button
+            Button(action: {
                 let profile = viewModel.applySettingsToBook()
                 onApplySettings(profile)
                 dismiss()
+            }) {
+                Text(viewModel.selectedSampleIndex != nil ? "Use These Settings" : "Select a Sample")
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.borderedProminent)
+            .disabled(viewModel.selectedSampleIndex == nil)
+            .padding(.horizontal)
         }
-        .padding()
-        .background(Color.accentColor.opacity(0.1))
-        .cornerRadius(8)
+        .padding(.vertical, 12)
+        .background(Color.surface.opacity(0.8))
     }
 }
 

@@ -449,7 +449,7 @@ struct BookDetailView: View {
 
     private func configuredProfileView(profile: GenerationProfile) -> some View {
         VStack(spacing: 12) {
-            HStack {
+            HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Provider: \(profile.providerId)")
                         .font(.subheadline)
@@ -462,10 +462,10 @@ struct BookDetailView: View {
 
                 Spacer()
 
-                ActionButton(title: "Change", style: .secondary) {
+                Button("Voice Provider") {
                     showingSampleGeneration = true
                 }
-                .frame(width: 100)
+                .buttonStyle(.bordered)
             }
             .padding()
             .background(Color.appSurface.opacity(0.5))
@@ -491,10 +491,10 @@ struct BookDetailView: View {
                 .font(.subheadline)
                 .foregroundColor(.appPrimary.opacity(0.7))
 
-            ActionButton(title: "Generate Sample", style: .primary) {
+            Button("Voice Provider") {
                 showingSampleGeneration = true
             }
-            .frame(width: 180)
+            .buttonStyle(.borderedProminent)
         }
         .padding()
         .background(Color.appSurface.opacity(0.5))

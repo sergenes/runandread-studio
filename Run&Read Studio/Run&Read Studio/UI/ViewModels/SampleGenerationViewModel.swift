@@ -22,21 +22,54 @@ class SampleGenerationViewModel {
     var selectedVoiceId: String?
     var voiceSpeed: Double = 1.0
     var providerSettings: [String: String] = [:]
+    var sampleText: String = "" // Editable sample text for demo
 
     var isGenerating: Bool = false
     var generationProgress: String?
-    var generatedSample: GeneratedSample?
+    var generatedSamples: [GeneratedSample] = [] // Store all samples
+    var selectedSampleIndex: Int? // Track selected sample
     var errorMessage: String?
 
-    // Estimates
+    // Estimates based on selected sample
     var estimatedDuration: Double?
     var estimatedCost: Decimal?
     var estimatedWallTime: ClosedRange<TimeInterval>?
+
+    // Computed property for backward compatibility
+    var generatedSample: GeneratedSample? {
+        guard let index = selectedSampleIndex, generatedSamples.indices.contains(index) else {
+            return generatedSamples.last
+        }
+        return generatedSamples[index]
+    }
 
     init(book: Book) {
         self.book = book
         self.sampleService = SampleGenerationService()
         self.estimationService = DefaultEstimationService()
+
+        // Initialize sample text with excerpt from book
+        self.sampleText = extractInitialSampleText()
+    }
+
+    private func extractInitialSampleText() -> String {
+        // Get first page text or first 500 characters
+        guard let firstPage = book.pages.first else {
+            return "Enter sample text here..."
+        }
+
+        let text = firstPage.text
+        if text.count <= 500 {
+            return text
+        }
+
+        // Try to break at sentence boundary
+        let maxLength = 500
+        if let range = text.range(of: ". ", options: [], range: text.startIndex..<text.index(text.startIndex, offsetBy: min(maxLength, text.count))) {
+            return String(text[..<range.upperBound])
+        }
+
+        return String(text.prefix(maxLength)) + "..."
     }
 
     // MARK: - Sample Generation
@@ -50,28 +83,42 @@ class SampleGenerationViewModel {
 
         isGenerating = true
         errorMessage = nil
-        generatedSample = nil
         generationProgress = "Preparing..."
 
         do {
-            generationProgress = "Extracting text excerpt..."
+            generationProgress = "Synthesizing audio..."
             await Task.yield() // Allow UI to update
 
-            generationProgress = "Synthesizing audio..."
-            let sample = try await sampleService.generateSample(
-                from: book,
-                excerptLocation: selectedExcerptLocation,
-                targetDuration: targetDuration,
-                providerId: providerId,
-                voiceId: voiceId,
-                settings: providerSettings
-            )
+            // Use custom sample text if provided, otherwise use book excerpt
+            let sample: GeneratedSample
+            if !sampleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                sample = try await sampleService.generateSample(
+                    customText: sampleText,
+                    providerId: providerId,
+                    voiceId: voiceId,
+                    settings: providerSettings
+                )
+            } else {
+                sample = try await sampleService.generateSample(
+                    from: book,
+                    excerptLocation: selectedExcerptLocation,
+                    targetDuration: targetDuration,
+                    providerId: providerId,
+                    voiceId: voiceId,
+                    settings: providerSettings
+                )
+            }
 
             generationProgress = "Processing audio file..."
             await Task.yield() // Allow UI to update
 
-            generatedSample = sample
-            logger.info("Sample generated successfully")
+            // Add to samples array
+            generatedSamples.append(sample)
+
+            // Auto-select the newly generated sample
+            selectedSampleIndex = generatedSamples.count - 1
+
+            logger.info("Sample generated successfully (total: \(self.generatedSamples.count))")
 
             // Update estimates based on sample metrics
             generationProgress = "Calculating estimates..."
@@ -86,6 +133,17 @@ class SampleGenerationViewModel {
         }
 
         isGenerating = false
+    }
+
+    // MARK: - Sample Selection
+
+    func selectSample(at index: Int) {
+        guard generatedSamples.indices.contains(index) else { return }
+        selectedSampleIndex = index
+
+        // Update estimates for the selected sample
+        let sample = generatedSamples[index]
+        updateEstimates(from: sample)
     }
 
     // MARK: - Estimation

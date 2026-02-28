@@ -76,10 +76,18 @@ struct BookDetailView: View {
                     Text("This will delete the existing audiobook and generate it again from scratch. This action cannot be undone.")
                 }
             }
-            .task {
+            .task(id: book.id) {
                 await checkForResumableJob()
                 loadAudioStatus()
                 loadStorageUsage()
+            }
+            .onChange(of: book.id) { _, _ in
+                // Refresh when book changes (user selects different book)
+                Task {
+                    await checkForResumableJob()
+                    loadAudioStatus()
+                    loadStorageUsage()
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .bookTextUpdated)) { notification in
                 // Reload book when text is updated
@@ -87,6 +95,17 @@ struct BookDetailView: View {
                    bookIdString == book.id.value.uuidString {
                     Task {
                         await reloadBook()
+                    }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .bookAudioUpdated)) { notification in
+                // Reload audio status when audio is updated
+                if let bookIdString = notification.userInfo?["bookId"] as? String,
+                   bookIdString == book.id.value.uuidString {
+                    loadAudioStatus()
+                    loadStorageUsage()
+                    Task {
+                        await checkForResumableJob()
                     }
                 }
             }
@@ -324,6 +343,8 @@ struct BookDetailView: View {
     }
 
     private func loadAudioStatus() {
+        // Invalidate cache to force fresh status check
+        BookAudioStatusService.shared.invalidateCache(for: book.id)
         audioStatus = BookAudioStatusService.shared.getStatus(for: book.id)
     }
     

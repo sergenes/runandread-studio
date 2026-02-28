@@ -48,6 +48,12 @@ struct AudioManifest: Codable {
 }
 
 /// Service responsible for stitching audio segments into complete audiobook files
+///
+/// Performance optimization: Stitched audio files are cached in the book's merged/ directory.
+/// The cache is automatically used if the requested format file already exists.
+/// Cache is invalidated when:
+/// - User regenerates the audiobook (deletes merged/ directory)
+/// - Audio segments are modified or re-generated
 class AudioStitchingService {
     private let fileSystemManager: FileSystemManager
     private let logger = Logger.tts
@@ -68,6 +74,30 @@ class AudioStitchingService {
         progressHandler: ((Double) -> Void)? = nil
     ) async throws -> (audioURL: URL, manifest: AudioManifest) {
         logger.info("Starting audio stitching for book: \(bookId.value)")
+        
+        // Check if we already have a cached file in the requested format
+        let outputURL = fileSystemManager.mergedAudioPath(
+            bookId: bookId,
+            format: outputFormat.rawValue
+        )
+        
+        // If the file exists and manifest exists, return cached version
+        let manifestURL = fileSystemManager.audioManifestPath(bookId: bookId)
+        if FileManager.default.fileExists(atPath: outputURL.path),
+           FileManager.default.fileExists(atPath: manifestURL.path) {
+            logger.info("Using cached merged audio file: \(outputURL.path)")
+            
+            // Load existing manifest
+            do {
+                let manifestData = try Data(contentsOf: manifestURL)
+                let manifest = try JSONDecoder().decode(AudioManifest.self, from: manifestData)
+                progressHandler?(1.0)
+                return (outputURL, manifest)
+            } catch {
+                logger.warning("Failed to load manifest, will regenerate: \(error.localizedDescription)")
+                // Fall through to regenerate
+            }
+        }
 
         // Load synthesis job to get segments
         let jobRepository = SynthesisJobRepository(fileSystemManager: fileSystemManager)
@@ -166,11 +196,7 @@ class AudioStitchingService {
             progressHandler?(progress * 0.05) // Metadata stitching is fast, give it 5%
         }
         
-        // Export merged audio
-        let outputURL = fileSystemManager.mergedAudioPath(
-            bookId: bookId,
-            format: outputFormat.rawValue
-        )
+        // Export merged audio (reuse outputURL from cache check above)
         
         try await exportComposition(
             composition,
@@ -190,8 +216,7 @@ class AudioStitchingService {
             format: outputFormat.rawValue
         )
         
-        // Save manifest
-        let manifestURL = fileSystemManager.audioManifestPath(bookId: bookId)
+        // Save manifest (reuse manifestURL from cache check above)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let manifestData = try encoder.encode(manifest)
@@ -335,6 +360,44 @@ class AudioStitchingService {
         outputFormat: ExportAudioFormat,
         progressHandler: ((Double) -> Void)? = nil
     ) async throws -> (audioURL: URL, manifest: AudioManifest) {
+        // Check if we already have a cached file for this part
+        let outputURL = fileSystemManager.mergedAudioPath(
+            bookId: bookId,
+            format: outputFormat.rawValue,
+            partNumber: partNumber
+        )
+        
+        if FileManager.default.fileExists(atPath: outputURL.path) {
+            logger.info("Using cached merged audio file for part \(partNumber): \(outputURL.path)")
+            
+            // Create a manifest from the segments (lightweight operation)
+            var runningTime: TimeInterval = 0
+            let mergedSegments = segments.map { segment -> MergedSegment in
+                let segmentStart = runningTime
+                let segmentDuration = segment.audioDurationSeconds ?? 0
+                runningTime += segmentDuration
+                
+                return MergedSegment(
+                    segmentId: segment.id,
+                    startTime: segmentStart,
+                    duration: segmentDuration,
+                    pageNumber: segment.pageNumber,
+                    text: segment.text
+                )
+            }
+            
+            let manifest = AudioManifest(
+                bookId: bookId,
+                createdAt: Date(),
+                totalDuration: runningTime,
+                segments: mergedSegments,
+                format: outputFormat.rawValue
+            )
+            
+            progressHandler?(1.0)
+            return (outputURL, manifest)
+        }
+        
         // Get job ID from the first segment
         guard let firstSegment = segments.first else {
             throw AudioStitchingError.noCompletedSegments
@@ -390,12 +453,7 @@ class AudioStitchingService {
             progressHandler?(progress * 0.05)
         }
         
-        // Export with part number in filename
-        let outputURL = fileSystemManager.mergedAudioPath(
-            bookId: bookId,
-            format: outputFormat.rawValue,
-            partNumber: partNumber
-        )
+        // Export with part number in filename (reuse outputURL from cache check above)
         
         try await exportComposition(
             composition,
@@ -497,24 +555,29 @@ class AudioStitchingService {
                             let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
                             let currentTime = presentationTime.seconds
                             
-                            // Only update progress every 0.1 seconds or if we're near completion
-                            if currentTime - lastProgressUpdate >= 0.1 || currentTime >= duration - 0.1 {
+                            // Only update progress every 0.5 seconds to reduce overhead
+                            if currentTime - lastProgressUpdate >= 0.5 || currentTime >= duration - 0.1 {
                                 lastProgressUpdate = currentTime
                                 let progress = min(currentTime / duration, 1.0)
                                 
-                                if format == .mp3 {
-                                    progressHandler?(progress * 0.6) // AAC export is 60% of MP3 export process
-                                } else {
-                                    progressHandler?(progress)
+                                // Dispatch progress updates asynchronously to avoid blocking
+                                Task { @MainActor in
+                                    if format == .mp3 {
+                                        progressHandler?(progress * 0.6) // AAC export is 60% of MP3 export process
+                                    } else {
+                                        progressHandler?(progress)
+                                    }
                                 }
                             }
                         }
                     } else {
                         writerInput.markAsFinished()
-                        if format == .mp3 {
-                            progressHandler?(0.6)
-                        } else {
-                            progressHandler?(1.0)
+                        Task { @MainActor in
+                            if format == .mp3 {
+                                progressHandler?(0.6)
+                            } else {
+                                progressHandler?(1.0)
+                            }
                         }
                         break
                     }
@@ -568,19 +631,27 @@ class AudioStitchingService {
         
         logger.info("Converting M4A to WAV for LAME encoding")
         try await convertToWAV(from: sourceURL, to: tempWAV, progressHandler: { progress in
-            progressHandler?(progress * 0.375) // 0.375 * 0.4 = 0.15 (15% of total export process)
+            // Dispatch to MainActor to avoid blocking
+            Task { @MainActor in
+                progressHandler?(progress * 0.375) // 0.375 * 0.4 = 0.15 (15% of total export process)
+            }
         })
 
         // Use LAME to encode WAV to MP3
+        // Using quality 5 (medium) instead of 2 (near-best) for faster encoding
+        // 128kbps is sufficient for audiobooks (voice content)
         let lameEncoder = LAMEEncoder()
         do {
             try await lameEncoder.encode(
                 sourceURL: tempWAV,
                 destinationURL: destinationURL,
-                bitrate: 192,
-                quality: 2,
+                bitrate: 128,  // Reduced from 192 for faster encoding
+                quality: 5,    // Changed from 2 (near-best) to 5 (standard) for 2-3x faster encoding
                 progressHandler: { progress in
-                    progressHandler?(0.375 + progress * 0.625) // 0.625 * 0.4 = 0.25 (25% of total export process)
+                    // Dispatch to MainActor to avoid blocking
+                    Task { @MainActor in
+                        progressHandler?(0.375 + progress * 0.625) // 0.625 * 0.4 = 0.25 (25% of total export process)
+                    }
                 }
             )
             
@@ -651,20 +722,26 @@ class AudioStitchingService {
                     if let sampleBuffer = readerOutput.copyNextSampleBuffer() {
                         writerInput.append(sampleBuffer)
                         
-                        // Update progress (throttled to every 0.1 seconds)
+                        // Update progress (throttled to every 0.5 seconds to reduce overhead)
                         if durationSeconds > 0 {
                             let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
                             let currentTime = presentationTime.seconds
                             
-                            if currentTime - lastProgressUpdate >= 0.1 || currentTime >= durationSeconds - 0.1 {
+                            if currentTime - lastProgressUpdate >= 0.5 || currentTime >= durationSeconds - 0.1 {
                                 lastProgressUpdate = currentTime
                                 let progress = min(currentTime / durationSeconds, 1.0)
-                                progressHandler?(progress * 0.95) // First 95% is WAV conversion
+                                
+                                // Dispatch progress updates asynchronously to avoid blocking
+                                Task { @MainActor in
+                                    progressHandler?(progress * 0.95) // First 95% is WAV conversion
+                                }
                             }
                         }
                     } else {
                         writerInput.markAsFinished()
-                        progressHandler?(1.0) // Finished WAV conversion
+                        Task { @MainActor in
+                            progressHandler?(1.0) // Finished WAV conversion
+                        }
                         break
                     }
                 }

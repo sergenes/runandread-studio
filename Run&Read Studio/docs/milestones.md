@@ -633,6 +633,28 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 
 ---
 
+## Milestone 5.2: Make app more useful 1
+
+**Goal**: Add missing functionality
+
+### Tasks
+- [ ] **Task 5.2.1** feat: Make text/pages editable:
+  - User wants to edit text parts (the pages): to add text e.g. Book name and author in the beginning, or custom welcome/firewall message in case the book is a present, or inject the clues for children to verify if they were actually listened to the book. 
+  - Add an Edit / Save button to each opened page, make sure updated text is saved and will be used to generate audio.
+- [ ] **Task 5.2.2** feat: Save all testing voice examples, in 'Generate Sample & Estimate' Dialog:
+  - User wants to compare generated samples, so we need to keep all of them with voice properties and present them with playback controls (in a scrollable list?)
+  - Let the user choose the 'Use These Settings' - button disabled until the user checks /selects the generated sample
+  - Additional update, now after User selects the settings and closes the 'Generate Sample & Estimate' Dialog, there is no way to select another voice /provider if the user changes their mind, let's fix it and have the 'Generate Sample' button also after the user already done it (maybe chose the different more appropriate name 'Voice Provider?'')
+- [ ] **Task 5.2.3** feat: Add Deepgram as the fourth TTS provider:
+  - https://developers.deepgram.com/docs/text-to-speech
+  - Look for the API/endpoint on the internet and incorporate it into the app so it works exactly like OpenAI and ElevenLabs
+- [ ] **Task 5.2.4** feat: Add voice features to selection combobox (Mail, female, mature, enthusiastic, etc. ):
+  - Look for the OpenAI voices properties on the internet.
+  - Currently, the eleven labs voices are having the voice features details next to the voice name; we should add it to the OpenAI voices 
+- [ ] **Task 5.2.5** fix: UI status doesn't update after book generation is completed:
+  - Make sure the book cards in library and book detail status are updated after generation has completed, and all controls and badges uppear for freshly (Export) - now the user needs to close/open the app to see the changes
+---
+
 ## Version 2: Local TTS Models (Apple + MLX-Audio)
 
 **Goal**: Add offline synthesis using local TTS models.

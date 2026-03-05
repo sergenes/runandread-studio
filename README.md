@@ -16,7 +16,7 @@ The app passes the complete **happy flow** and does what it is intended to do: *
 
 ## Download (macOS)
 
-- Mac App Store: [Download Run And Read Studio] (https://apps.apple.com/app/run-read-studio/id6759672375)
+- Mac App Store: [Download Run And Read Studio](https://apps.apple.com/app/run-read-studio/id6759672375)
 - TestFlight: [Join the beta](#) (coming soon)
 
 <div align="center">

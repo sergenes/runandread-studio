@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://developer.apple.com/macos/)
 [![Swift: 5.9+](https://img.shields.io/badge/Swift-5.9+-F05138.svg)](https://swift.org)
+[![Latest Tag](https://img.shields.io/github/v/tag/sergenes/restaurantdiscovery?label=Version&color=orange)](https://github.com/sergenes/runandread-studio/tags)
 
 **Related Projects:** [iOS Version](https://github.com/answersolutionsapps/runandread-ios) | [Android Version](https://github.com/answersolutionsapps/runandread-android) | [Audiobook Pipeline](https://github.com/sergenes/runandread-audiobook)
 

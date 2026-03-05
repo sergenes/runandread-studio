@@ -16,8 +16,8 @@ The app passes the complete **happy flow** and does what it is intended to do: *
 
 ## Download (macOS)
 
-- Mac App Store: [Download](#) (TODO_APPLE_APP_STORE_LINK)
-- TestFlight: [Join the beta](#) (TODO_APPLE_TESTFLIGHT_LINK)
+- Mac App Store: [Download Run And Read Studio](#) (https://apps.apple.com/app/run-read-studio/id6759672375)
+- TestFlight: [Join the beta](#) (coming soon)
 
 <div align="center">
   <img src="./assets/screenshot.png" width="600" alt="Run&Read Studio Screenshot Placeholder">

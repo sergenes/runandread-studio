@@ -111,6 +111,33 @@ Detailed progress can be tracked in the [Milestones Document](./Run&Read%20Studi
 3. Ensure you have a valid development team selected for code signing.
 4. Build and run the `Run&Read Studio` scheme.
 
+## API Keys Setup
+
+To use cloud-based TTS providers, you'll need to obtain API keys from the respective services. Keys are entered in the app's Settings and stored securely in the macOS Keychain.
+
+### OpenAI
+
+1. Go to [platform.openai.com](https://platform.openai.com/) and sign in or create an account.
+2. Navigate to **API Keys** in the left sidebar (or go to [platform.openai.com/api-keys](https://platform.openai.com/api-keys)).
+3. Click **Create new secret key**, give it a name, and copy the key.
+4. Make sure your account has a positive credit balance under **Billing**.
+
+### ElevenLabs
+
+1. Go to [elevenlabs.io](https://elevenlabs.io/) and sign in or create an account.
+2. Click your profile icon in the bottom-left corner and select **Profile + API key**.
+3. Copy your API key from the **API Key** section.
+4. Free accounts include a monthly character quota; paid plans offer higher limits and premium voices.
+
+### Deepgram
+
+1. Go to [console.deepgram.com](https://console.deepgram.com/) and sign in or create an account.
+2. In the left sidebar, navigate to **API Keys**.
+3. Click **Create a New API Key**, set a name and permissions, then copy the generated key.
+4. New accounts receive free credits to get started.
+
+---
+
 ## Privacy & Security
 
 Run&Read Studio is designed with privacy in mind. Local synthesis using Apple TTS remains entirely on your device. For cloud providers (OpenAI/ElevenLabs), only the text segments required for synthesis are transmitted. API keys are stored securely in the macOS Keychain.

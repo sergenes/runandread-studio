@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://developer.apple.com/macos/)
 [![Swift: 5.9+](https://img.shields.io/badge/Swift-5.9+-F05138.svg)](https://swift.org)
-[![Latest Tag](https://img.shields.io/github/v/tag/sergenes/restaurantdiscovery?label=Version&color=orange)](https://github.com/sergenes/runandread-studio/tags)
+[![Latest Tag](https://img.shields.io/github/v/tag/sergenes/runandread-studio?label=Version&color=orange)](https://github.com/sergenes/runandread-studio/tags)
 
 **Related Projects:** [iOS Version](https://github.com/answersolutionsapps/runandread-ios) | [Android Version](https://github.com/answersolutionsapps/runandread-android) | [Audiobook Pipeline](https://github.com/sergenes/runandread-audiobook)
 
@@ -85,16 +85,15 @@ For a detailed technical overview, see the [Architecture Specification](./Run&Re
 
 ### Roadmap & Milestones
 The development is structured into clear milestones, from foundational architecture to advanced export features.
-- **Milestone 0**: Foundations, Domain Model, and Persistence Setup.
-- **Milestone 1**: Document Ingestion (EPUB/PDF/TXT) and Library Management.
-- **Milestone 2**: TTS Integration (Apple Local, OpenAI, ElevenLabs) and Sampling.
-- **Milestone 3**: Synthesis Pipeline, Progress Tracking, and Resumption.
-- **Milestone 4**: Integrated Audio Player and Export (MP3/RANDR).
-### TODO:
-- **Milestone 5**: Polish, Advanced Settings, and Performance Optimization (partly done).
-- **Milestone 6**: Support for local open-source TTS models (MLX, Kokoro-82M, etc.).
+- **Milestone 0**: Foundations, Domain Model, and Persistence Setup. ✅
+- **Milestone 1**: Document Ingestion (EPUB/PDF/TXT) and Library Management. ✅
+- **Milestone 2**: TTS Integration (Apple Local, OpenAI, ElevenLabs) and Sampling. ✅
+- **Milestone 3**: Synthesis Pipeline, Progress Tracking, and Resumption. ✅
+- **Milestone 4**: Integrated Audio Player and Export (MP3/RANDR). ✅
+- **Milestone 5**: Polish, Quality Hardening, and Storage Management. ✅ (high-priority items complete)
+- **Milestone 6**: Support for local open-source TTS models (MLX, Kokoro-82M, etc.). Planned.
 
-Detailed progress can be tracked in the [Milestones Document](./Run&Read%20Studio/docs/milestones.md) and individual [Summary Reports](docs/).
+Detailed progress can be tracked in the [Milestones Document](./Run&Read%20Studio/docs/milestones.md) and individual [Summary Reports](./Run&Read%20Studio/docs/).
 
 ## Requirements
 
@@ -112,18 +111,6 @@ Detailed progress can be tracked in the [Milestones Document](./Run&Read%20Studi
 3. Ensure you have a valid development team selected for code signing.
 4. Build and run the `Run&Read Studio` scheme.
 
-## Tag the release 
-  - After a successful upload, submitting to the review, tag the main branch to mark the release:
-    ```
-    git tag "x.y.z(build)" 
-    git push origin "x.y.z(build)"
-    ```
-  - Example for version 1.0, build 3:
-    ```
-    git tag "1.0(3)"
-    git push origin "1.0(3)"
-    ```
-
 ## Privacy & Security
 
 Run&Read Studio is designed with privacy in mind. Local synthesis using Apple TTS remains entirely on your device. For cloud providers (OpenAI/ElevenLabs), only the text segments required for synthesis are transmitted. API keys are stored securely in the macOS Keychain.
@@ -140,7 +127,9 @@ Thank you for choosing Run&Read. We hope our app enriches your daily routine by 
 
 ## Contributing
 
-Contributions are welcome. Please refer to the [Architecture Documentation](./Run&Read Studio/docs/spec.md) for coding guidelines before submitting a pull request.
+Contributions are welcome. Before submitting a pull request, please review:
+- [Architecture Specification](./Run&Read%20Studio/docs/spec.md) — system design, domain model, and architectural decisions
+- [Documentation Index](./Run&Read%20Studio/docs/README.md) — all project docs including milestone summaries and development process
 
 ## Contact
 

@@ -1,5 +1,8 @@
 # Milestone 3: Testing Scenarios & Acceptance Criteria
 
+**Status:** ✅ All acceptance criteria verified
+**Milestone:** M3 — Full Generation (Resumable Synthesis)
+
 ## Test Scenario: First-Time Generation (Happy Path)
 
 ### Objective

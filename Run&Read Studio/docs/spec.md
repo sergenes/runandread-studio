@@ -1,6 +1,8 @@
-# Run&Read Studio (macOS) — High-Level Product + Architecture Plan
+# Run&Read Studio — Product & Architecture Specification
 
-Goal: a macOS SwiftUI app (MVVM + Swift Concurrency) that lets users import `EPUB`, `PDF`, or `TXT` and create audiobooks using **built-in local TTS** (Apple's AVSpeechSynthesizer - free, offline, no API keys required) as the default option, with optional premium cloud providers (OpenAI, ElevenLabs, etc.) for higher quality. Includes sampling, cost/time estimation, resumable generation, playback, and export (`mp3` + `randr`).
+> **Note:** This is the original specification document written before development began. It served as the primary context document provided to Claude (AI) for each milestone. Not every section was implemented exactly as written — see the milestone summary documents for what was actually built and any deviations made.
+
+**Goal:** a macOS SwiftUI app (MVVM + Swift Concurrency) that lets users import `EPUB`, `PDF`, or `TXT` and create audiobooks using **built-in local TTS** (Apple's AVSpeechSynthesizer - free, offline, no API keys required) as the default option, with optional premium cloud providers (OpenAI, ElevenLabs, etc.) for higher quality. Includes sampling, cost/time estimation, resumable generation, playback, and export (`mp3` + `randr`).
 
 Non-goals (v1): editing text like a full ebook editor, full DAW features, cloud sync/multi-device, social sharing, advanced local models (MLX-Audio reserved for v2).
 
@@ -166,22 +168,21 @@ stateDiagram-v2
 - **OpenAI TTS**, **ElevenLabs**, **Deepgram**, etc.
 
 ```bash
+# OpenAI TTS
 curl https://api.openai.com/v1/audio/speech \
-  -H "Authorization: Bearer API_KEY" \                       
+  -H "Authorization: Bearer $OPENAI_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{                        
-    "model": "gpt-4o-mini-tts",                                         
+  -d '{
+    "model": "gpt-4o-mini-tts",
     "input": "Today is a wonderful day to build something people love!",
-    "voice": "coral",                                       
+    "voice": "coral",
     "instructions": "Speak in a cheerful and positive tone."
-  }' \               
+  }' \
   --output speech.mp3
 
-
-
-
-curl -X POST "https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?output_format=mp3_44100_128" \
-  -H "xi-api-key: API_KEY" \
+# ElevenLabs TTS
+curl -X POST "https://api.elevenlabs.io/v1/text-to-speech/VOICE_ID?output_format=mp3_44100_128" \
+  -H "xi-api-key: $ELEVENLABS_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: audio/mpeg" \
   -d '{
@@ -189,7 +190,6 @@ curl -X POST "https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?o
     "model_id": "eleven_v3"
   }' \
   --output output.mp3
-
 ```
 
 - **Protocol**: `TTSProviderAdapter` (existing)
@@ -263,7 +263,6 @@ curl -X POST "https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?o
 - Handle out-of-dictionary words (proper nouns, special terms) via preprocessing.
 - Support quote normalization, hyphenation handling, reading rules.
 - Optional rule presets: "Narration-friendly", "Literal" (minimal changes).
-- Reference: `word_tokens_tools.py` from reference project demonstrates text normalization with unit tests.
 - Consider grapheme-to-phoneme fallback for OOD words (v1 minimal; v2 advanced).
 
 ---
@@ -503,11 +502,14 @@ Define an app-native bundle to support:
 - synthesis profile snapshot (provider + voice + settings)
 - resume/bookmark info (optional)
 
-**Specification**: format details to be provided later by user.
-
-Recommendation:
-- Package as a folder or single file archive with a `manifest.json` + audio files.
-- Keep it forward-compatible (versioned manifest).
+**Implemented format** (as of Milestone 4):
+- ZIP archive with `.randr` extension containing:
+  - `audio.mp3` — full audiobook audio in MP3 format
+  - `book.json` — metadata + segment timestamps
+- `book.json` structure: `title`, `author`, `language`, `rate`, `voice`, `model`, `book_source`, `text[]`
+- Each `text` entry: `start_time_ms`, `end_time_ms`, `text`
+- Multi-part exports: `BookName_part1.randr`, `BookName_part2.randr`, etc.
+- Compatible with the Run&Read iOS/Android mobile apps.
 
 ---
 
@@ -552,19 +554,23 @@ See separate file: `milestones.md`
 - **Pricing models** (decided): **static pricing for v1**; v2 may add dynamic fetching.
 - **EPUB/PDF parsing libraries** (decided): **use open-source libraries** (project will be open-sourced).
 - Audio stitching strategy:
-  - **Reference**: `merge_audio_clips.py` from reference project demonstrates concatenation with timestamped JSON manifest
   - Approach: merge individual audio clips into single file per chapter or per book
   - Generate timestamped manifest alongside merged audio (for seeking/bookmarks)
   - Handle small silences between segments (optional gap insertion)
 - Time estimation model:
   - simple throughput vs queue simulation with rate limits
-- **`randr` spec details**: specification to be provided later by user.
+- **`randr` format**: ZIP archive with `audio.mp3` + `book.json` (timestamps in ms). See section 14 for details.
 
 ---
 
-## 19) Reference Alignment
+## 19) Related Projects
 
-This plan mirrors the workflow of the Python-based reference project (import → sample/estimate → generate with resume → play/export) while re-framing it for a macOS SwiftUI app targeting users who do not code.
+This macOS app is part of a broader Run&Read ecosystem:
+- **[runandread-audiobook](https://github.com/sergenes/runandread-audiobook)** — Python-based audiobook generation pipeline (the inspiration for this app's workflow: import → sample/estimate → generate with resume → play/export)
+- **[runandread-ios](https://github.com/answersolutionsapps/runandread-ios)** — iOS/iPadOS companion player
+- **[runandread-android](https://github.com/answersolutionsapps/runandread-android)** — Android companion player
+
+The macOS Studio app is designed for content creation; the mobile apps are designed for playback on the go.
 
 ---
 

@@ -1,8 +1,10 @@
-# Task 4.1: Refactor Combine -> Swift Concurrency (Async/Await)
+# Milestone 4.1: Refactor Combine to Swift Concurrency (Async/Await)
 
 **Milestone:** 4.1
-**Status:** Planned
+**Status:** Planned (not yet executed)
 **Created:** 2026-02-24
+
+> This document describes a planned refactoring to migrate from Combine to Swift Concurrency (async/await + Observation). It was planned after Milestone 4 but has not been implemented yet. The app currently uses a mix of Combine (`ObservableObject`/`@Published`) and Swift Concurrency.
 
 ## Overview
 

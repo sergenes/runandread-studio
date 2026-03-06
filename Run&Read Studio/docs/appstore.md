@@ -1,4 +1,6 @@
-# App Store Publishing Copy (macOS)
+# App Store Listing — Run&Read Studio (macOS)
+
+This document contains the App Store metadata for the macOS version of Run&Read Studio.
 
 ## App Name (30 chars max)
 Run & Read Studio

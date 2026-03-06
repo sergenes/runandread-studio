@@ -1,5 +1,7 @@
-## Title
-Fix export failure for cloud TTS books (segment format/extension mismatch)
+# Bugfix: Cloud TTS Export Failure (Segment Format/Extension Mismatch)
+
+**Status:** ✅ Fixed
+**Date:** February 2026
 
 ## Problem
 Exporting books generated with cloud TTS fails with:

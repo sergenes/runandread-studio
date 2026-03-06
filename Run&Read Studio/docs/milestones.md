@@ -2,6 +2,25 @@
 
 This document outlines the development milestones for Run&Read Studio v1 and v2.
 
+## Status Overview
+
+| Milestone | Status | Summary |
+|-----------|--------|---------|
+| M0: Foundations | ✅ Complete | Domain model, persistence, provider abstraction, logging |
+| M1: Import & Library | ✅ Complete | EPUB/PDF/TXT import, Library UI, starting point selection |
+| M2: TTS & Sampling | ✅ Complete | Apple TTS default, OpenAI/ElevenLabs, sample generation |
+| M3: Generation Pipeline | ✅ Complete | Resumable synthesis, page architecture, progress UI |
+| M3.5: UI Polish & Resume Fix | ✅ Complete | Audio indicators, page playback, resume bug fix |
+| Task 3.6: Delete Books | ✅ Complete | Confirmation dialog, safe deletion with active-job check |
+| M4: Playback & Export | ✅ Complete | In-app player, stitching, MP3/M4A/RANDR export |
+| M4.1: Combine → Swift Concurrency | Planned | See `m4_1_refactoring.md` |
+| M5: Quality & Hardening | ✅ Complete | Progress fixes, storage display, delete audio, VoiceOver |
+| Feat 5.1: Clipboard Import | ✅ Complete | Import text directly from macOS clipboard |
+| M5.2: Additional Features | Partially Complete | Editable pages, sample history, Deepgram provider, UI fixes |
+| M6: Local Open-Source TTS | Planned | MLX-Audio, Kokoro-82M on Apple Silicon |
+
+---
+
 ---
 
 ## Milestone 0: Foundations & Architecture Setup
@@ -9,41 +28,41 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 **Goal**: Establish technical foundation, domain model, and project structure.
 
 ### Tasks
-- [ ] Set up Xcode project with SwiftUI + MVVM + Swift Concurrency architecture
-- [ ] **Data persistence strategy** (decided):
+- [x] Set up Xcode project with SwiftUI + MVVM + Swift Concurrency architecture
+- [x] **Data persistence strategy** (decided):
   - **No SwiftData or Core Data**
   - UserDefaults for UI state and preferences
   - Keychain for API keys/tokens
   - File-based storage for book data (JSON/plist + audio files)
-- [ ] Define domain model entities and value objects:
+- [x] Define domain model entities and value objects:
   - Book, Chapter, SynthesisJob, SynthesisSegment, AudioAsset, ExportJob
   - JobStatus, SegmentStatus, ProviderPricingModel, Estimate
-- [ ] Design file layout and storage structure:
+- [x] Design file layout and storage structure:
   - Books folder structure: `<book-id>/metadata.json`, `status.json`, `tts-config.json`, `chapters/`, `audio/`, `merged/`
   - Each book's folder contains all related data (text, audio, manifests)
   - Library index loaded on launch by scanning book folders
-- [ ] Implement file-based persistence layer:
+- [x] Implement file-based persistence layer:
   - JSON/plist encoders/decoders for metadata and status
   - File system utilities for book folder management
   - Library indexer (scan Books directory on launch)
-- [ ] Implement provider abstraction protocol (`TTSProviderAdapter`)
+- [x] Implement provider abstraction protocol (`TTSProviderAdapter`)
   - Define interfaces for multi-provider support (external + local for v2)
   - Capabilities, operations, credentials management
-- [ ] Set up Keychain wrapper for secure API key storage
-- [ ] Set up UserDefaults wrapper for UI state and preferences
-- [ ] Implement basic logging and telemetry infrastructure
-- [ ] Create domain services interfaces:
+- [x] Set up Keychain wrapper for secure API key storage
+- [x] Set up UserDefaults wrapper for UI state and preferences
+- [x] Implement basic logging and telemetry infrastructure
+- [x] Create domain services interfaces:
   - `TextNormalizationService`
   - `SegmentationService`
   - `EstimationService`
   - `ResumptionPolicy`
 
 ### Deliverables
-- Project structure with domain, application, infrastructure, and UI layers
-- Core domain model implemented
-- File-based persistence layer ready (no database)
-- Provider abstraction ready for adapter implementations
-- Keychain and UserDefaults wrappers implemented
+- Project structure with domain, application, infrastructure, and UI layers ✅
+- Core domain model implemented ✅
+- File-based persistence layer ready (no database) ✅
+- Provider abstraction ready for adapter implementations ✅
+- Keychain and UserDefaults wrappers implemented ✅
 
 ---
 
@@ -52,32 +71,32 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 **Goal**: Enable users to import books and view them in a library.
 
 ### Tasks
-- [ ] Implement Library Context:
+- [x] Implement Library Context:
   - `Book`, `SourceDocument` entities
   - Library indexing service (minimal v1)
-- [ ] Build Library UI (SwiftUI):
+- [x] Build Library UI (SwiftUI):
   - List view with plain cards
   - Display: title, author, size/pages, reading time estimate, status indicator
   - Import button, search/sort controls
   - No playback controls yet (comes in M4)
-- [ ] Implement TXT import first (simplest format):
+- [x] Implement TXT import first (simplest format):
   - File picker integration
   - Text extraction
   - Metadata input (title, author)
-  - Persist to database
-- [ ] Add EPUB import:
-  - Integrate open-source EPUB library
+  - Persist to file system
+- [x] Add EPUB import:
+  - Integrate open-source EPUB library (EPUBKit + SwiftSoup)
   - Extract TOC and chapters
   - Allow user to skip front matter
-- [ ] Add PDF import:
-  - Integrate open-source PDF library
+- [x] Add PDF import:
+  - Integrate open-source PDF library (PDFKit)
   - Text extraction with preview
   - Heuristic chapter detection
   - Allow user to skip front matter pages
-- [ ] Implement **Starting Point Selection** UI:
+- [x] Implement **Starting Point Selection** UI:
   - Paginated text view
   - User can select first page for conversion/playback
-- [ ] Status indicators:
+- [x] Status indicators:
   - Text only (not converted)
   - Ready to convert (configured but not started)
   - Partly converted (in progress/paused)
@@ -265,43 +284,43 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 - [x] Display full chapter text in scrollable area
 - [x] Only one chapter expanded at a time
 
-#### Phase 1: Critical Bug Fixes (In Progress 🔄)
-- [ ] Fix "Generate Sample" button size (too large)
-- [ ] Fix pause/resume button flickering in GenerationProgressView
-- [ ] Add "Close" button when generation is paused/completed
-- [ ] Persist `generationProfile` to disk immediately after sample generation
-- [ ] Fix resumable job detection on app restart (ensure profile is saved)
-- [ ] Ensure job state is properly saved when pausing
+#### Phase 1: Critical Bug Fixes ✅
+- [x] Fix "Generate Sample" button size (too large)
+- [x] Fix pause/resume button flickering in GenerationProgressView
+- [x] Add "Close" button when generation is paused/completed
+- [x] Persist `generationProfile` to disk immediately after sample generation
+- [x] Fix resumable job detection on app restart (ensure profile is saved)
+- [x] Ensure job state is properly saved when pausing
 
-#### Phase 2: Replace Chapters with Pages (Planned 📋)
-- [ ] Create Page entity to replace Chapter entity:
+#### Phase 2: Replace Chapters with Pages ✅
+- [x] Create Page entity to replace Chapter entity:
   - `Page`: id, bookId, pageNumber, text, characterCount, hasGeneratedAudio
   - Remove Chapter and ChapterId entities entirely
-- [ ] Implement pagination logic during book import:
+- [x] Implement pagination logic during book import:
   - Split text into pages (~2000 chars per page)
   - Split at paragraph boundaries for clean breaks
   - Store in `Book.pages` array
-- [ ] Update Book entity:
+- [x] Update Book entity:
   - Replace `chapters: [Chapter]` with `pages: [Page]`
   - Update character count calculations
-- [ ] Update BookDetailView for pages:
+- [x] Update BookDetailView for pages:
   - Show pages instead of chapters with lazy loading
   - Expandable page cards with text preview
   - Green checkmark for pages with generated audio
   - Page number display (1, 2, 3...)
-- [ ] Add page selection for generation start point:
+- [x] Add page selection for generation start point:
   - "Start from page:" picker/dropdown
   - Allow skipping front matter, TOC, etc.
   - Default to page 1
-- [ ] Update SynthesisSegment to track page mapping:
+- [x] Update SynthesisSegment to track page mapping:
   - Add `pageNumber: Int` field
   - Map segments to their source pages
   - Mark pages as generated when all segments complete
-- [ ] Update GenerationProgressView:
+- [x] Update GenerationProgressView:
   - Show "Page X of Y" instead of "Segment X of Y"
   - Group segments by page in the list
   - Update progress indicators per page
-- [ ] Update all import flows (TXT, EPUB, PDF):
+- [x] Update all import flows (TXT, EPUB, PDF):
   - Use pagination instead of chapter detection
   - Consistent page breaks across formats
 
@@ -477,46 +496,43 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 **Goal**: Enable in-app playback and export to mp3/randr formats.
 
 ### Tasks
-- [ ] Implement **Audio Stitching** (inspired by reference project):
-  - **Reference**: `/Users/sergenes/projects/runandread-audiobook/mp32randr/merge_audio_clips.py` demonstrates concatenation with timestamped JSON
+- [x] Implement **Audio Stitching**:
   - Merge individual audio clips into single file (per chapter or per book)
-  - Generate timestamped JSON manifest alongside merged audio
+  - Generate timestamped JSON manifest alongside merged audio (`manifest.json`)
   - Handle small silences between segments (optional gap insertion)
-- [ ] Implement Playback Context:
+- [x] Implement Playback Context:
   - `PlaybackSession`, `Bookmark` entities
-  - `PlaybackPosition` value object (book/chapter/segment/time)
-- [ ] Build Player UI:
+  - `PlaybackPosition` value object (book/page/segment/time)
+- [x] Build Player UI:
   - Play/pause, seek controls
   - Chapter navigation
   - Bookmark/continue listening
   - Display current position
-- [ ] Update Library UI with playback controls:
+- [x] Update Library UI with playback controls:
   - **Show play/stop buttons only when book is selected**
   - Display approximate playback time
   - Display conversion progress (0-100%)
-- [ ] Implement Export Context:
+- [x] Implement Export Context:
   - `ExportJob`, `ExportArtifact` entities
-  - user should be able to split concatenated audio and randr into parts (part1, part2, part3,..) to make large audio files deliverable by email, and more useful
+  - User can split concatenated audio and randr into parts (part1, part2, ...) for large audiobooks
   - Export to .m4a (concatenated audio)
   - Export to mp3 (concatenated audio)
-  - Export to **randr format** (specification find in make_randr.py):
-    ('/Users/sergenes/projects/runandread-audiobook/mp32randr/make_randr.py')
-    - Book metadata
-    - Chapter list with timestamps
-    - Audio assets + manifest (order, checksums, durations)
-    - Synthesis profile snapshot
-    - Resume/bookmark info (optional)
-- [ ] Build Export UI:
-  - amount of parts selection with indication of time/size for each part 
+  - Export to **RANDR format**:
+    - Book metadata + TTS configuration snapshot
+    - Audio (`audio.mp3`) + timestamped manifest (`book.json`)
+    - Timestamps in milliseconds; each segment has `start_time_ms`, `end_time_ms`, `text`
+    - Part metadata for multi-part exports (`part_number`, `total_parts`)
+- [x] Build Export UI:
+  - Number of parts selection with time/size estimate per part
   - Format selection (m4a / mp3 / randr)
   - Export progress indicator
   - Destination picker (save dialog)
 
 ### Deliverables
-- In-app playback working
-- Export to concatenated .m4a, mp3, and randr formats
-- Library view shows playback controls when selected
-- Audio stitching with timestamped manifest
+- In-app playback working ✅
+- Export to concatenated .m4a, mp3, and randr formats ✅
+- Library view shows playback controls when selected ✅
+- Audio stitching with timestamped manifest ✅
 
 ---
 
@@ -563,27 +579,25 @@ This document outlines the development milestones for Run&Read Studio v1 and v2.
 **Goal**: Fix critical UX issues and improve core user experience.
 
 ### Tasks
-- [ ] **Fix progress bar freezing bug**:
-  - Investigate GenerationPipeline and GenerationProgressViewModel progress reporting
-  - Ensure progress updates are sent frequently during synthesis
-  - Verify UI updates on MainActor
-- [ ] **Add storage usage display**:
-  - Calculate and display storage usage on book cards in Library view
-  - Show total audio file size (segments + stitched)
-- [ ] **Add "Delete Audio" action**:
-  - Add action in Book Detail view to delete generated audio
-  - Show confirmation dialog with storage space info
-  - Preserve book metadata and text, only delete audio files
-- [ ] **Create empty states**:
-  - Empty Library view ("No books imported yet" with import CTA)
-  - Empty Provider Settings (no providers configured)
-- [ ] **Add basic VoiceOver labels**:
-  - Add accessibility labels to critical UI elements (Library, Book Detail, Generation Progress)
-  - Ensure all interactive controls have meaningful labels
-- [ ] **Improve error messages**:
-  - Audit all error handling in Generation, Import, and Export flows
-  - Replace technical errors with user-friendly messages
-  - Provide actionable guidance (e.g., "Check your API key in Settings")
+- [x] **Fix progress bar freezing bug**:
+  - Fixed in GenerationPipeline (explicit MainActor updates, forced new job instances)
+  - Fixed in AudioStitchingService (throttled progress updates to ~10/sec)
+  - Fixed in ExportViewModel (removed unnecessary Task.detached nesting)
+- [x] **Add storage usage display**:
+  - Storage usage displayed on book cards in Library view
+  - Shows audio file size only (segments + stitched); calculated asynchronously
+- [x] **Add "Delete Audio" action**:
+  - "Delete Audio" button in Book Detail toolbar (visible only when audio exists)
+  - Confirmation dialog showing storage space to be freed
+  - Preserves book metadata and text, only deletes audio files
+- [x] **Create empty states**:
+  - Empty Library view with import CTA
+  - Free provider (Apple TTS) always available in settings — no true empty state needed
+- [x] **Add basic VoiceOver labels**:
+  - BookCard, BookDetailView, GenerationProgressView, LibraryView all have accessibility labels/hints
+- [x] **Improve error messages**:
+  - GenerationError, ParsingError, ExportError all implement LocalizedError
+  - Each error has `errorDescription` (what went wrong) + `recoverySuggestion` (how to fix it)
 
 ### Deliverables
 - Progress bar updates smoothly during generation

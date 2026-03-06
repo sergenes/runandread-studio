@@ -1,3 +1,17 @@
+# Run&Read Studio — Development Prompts
+
+This file contains the actual prompts used to drive AI-assisted development of Run&Read Studio using Claude. Each prompt was sent to Claude Code at the start of a milestone or feature, paired with the relevant spec and milestone plan documents.
+
+These prompts are shared as a reference for developers interested in adopting a structured AI-assisted workflow for SwiftUI app development.
+
+**How to read this:**
+- Each section corresponds to a milestone or feature
+- The prompt references the spec/milestone docs to give the AI full context
+- Follow-up prompts are shown inline where the spec was updated mid-milestone
+- See the corresponding `milestone_N_summary.md` files for what was actually built
+
+---
+
 ## Milestone 0
 
 Use existing XCode project as a base and implement all tasks from Milestone 0. If you don't know something or need clarification ask me questions!

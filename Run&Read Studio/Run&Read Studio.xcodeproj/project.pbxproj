@@ -113,7 +113,7 @@
 				1EC38A452F47F2B800A8CE3A /* XCRemoteSwiftPackageReference "EPUBKit" */,
 				1EC38A482F47F2D700A8CE3A /* XCRemoteSwiftPackageReference "SwiftSoup" */,
 				1E2E371F2F4CCB20004180C6 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
-				1E2E37242F4D1B9A004180C6 /* XCRemoteSwiftPackageReference "SwiftLAME" */,
+				1E2E37242F4D1B9A004180C6 /* XCLocalSwiftPackageReference "Packages/SwiftLAME" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1E7F736B2F44C05300E00F60 /* Products */;
@@ -389,6 +389,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		1E2E37242F4D1B9A004180C6 /* XCLocalSwiftPackageReference "Packages/SwiftLAME" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SwiftLAME;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		1E2E371F2F4CCB20004180C6 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -396,14 +403,6 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 0.9.20;
-			};
-		};
-		1E2E37242F4D1B9A004180C6 /* XCRemoteSwiftPackageReference "SwiftLAME" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/hidden-spectrum/SwiftLAME";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.1.0;
 			};
 		};
 		1EC38A452F47F2B800A8CE3A /* XCRemoteSwiftPackageReference "EPUBKit" */ = {
@@ -432,7 +431,7 @@
 		};
 		1E2E37252F4D1B9A004180C6 /* SwiftLAME */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 1E2E37242F4D1B9A004180C6 /* XCRemoteSwiftPackageReference "SwiftLAME" */;
+			package = 1E2E37242F4D1B9A004180C6 /* XCLocalSwiftPackageReference "Packages/SwiftLAME" */;
 			productName = SwiftLAME;
 		};
 		1EC38A462F47F2B800A8CE3A /* EPUBKit */ = {

@@ -30,3 +30,11 @@ struct SynthesisSegment: Codable, Identifiable {
         self.attemptCount = 0
     }
 }
+
+extension SynthesisSegment {
+    /// Text without any letter or digit (scene breaks such as "* * *") produces
+    /// no speech, so such segments are skipped instead of sent to a provider.
+    static func isSpeakable(_ text: String) -> Bool {
+        text.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
+    }
+}

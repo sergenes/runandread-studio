@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import AVFoundation
 import OSLog
 
 enum ProviderType {
@@ -27,17 +28,17 @@ class ProviderSettingsViewModel {
     // Local providers
     var localProviders: [LocalProviderAdapter] = []
     var localVoices: [Voice] = []
-    var selectedLocalVoiceId: String?
+    var selectedLocalVoiceId: String? { didSet { persistSelection() } }
 
     // Local TTS settings
-    var localVoiceRate: Float = 1.0
-    var localVoicePitch: Float = 0.0
-    var localVoiceVolume: Float = 0.8
+    var localVoiceRate: Float = 1.0 { didSet { persistSelection() } }
+    var localVoicePitch: Float = 0.0 { didSet { persistSelection() } }
+    var localVoiceVolume: Float = 0.8 { didSet { persistSelection() } }
 
     // Cloud providers
     var cloudProviders: [TTSProviderAdapter] = []
     var cloudVoices: [Voice] = []
-    var selectedCloudVoiceId: String?
+    var selectedCloudVoiceId: String? { didSet { persistSelection() } }
 
     // API key management (cloud only)
     var apiKey: String = ""
@@ -50,18 +51,15 @@ class ProviderSettingsViewModel {
     var showDeleteConfirmation: Bool = false
 
     // Cloud TTS settings
-    var cloudVoiceSpeed: Double = 1.0
+    var cloudVoiceSpeed: Double = 1.0 { didSet { persistSelection() } }
     var audioFormat: String = "mp3"
 
     // Provider-specific settings (cloud)
-    var openAIModel: String = "tts-1"
-    var elevenLabsStability: Double = 0.5
-    var elevenLabsSimilarityBoost: Double = 0.75
-    var elevenLabsStyle: Double = 0.0
-    var elevenLabsUseSpeakerBoost: Bool = true
-    var deepgramEncoding: String = "mp3"
-    var deepgramSampleRate: Int = 24000
-    var deepgramBitrate: Int = 128000
+    var openAIModel: String = "tts-1" { didSet { persistSelection() } }
+    var elevenLabsStability: Double = 0.5 { didSet { persistSelection() } }
+    var elevenLabsSimilarityBoost: Double = 0.75 { didSet { persistSelection() } }
+    var elevenLabsStyle: Double = 0.0 { didSet { persistSelection() } }
+    var elevenLabsUseSpeakerBoost: Bool = true { didSet { persistSelection() } }
 
     // UI state
     var premiumSectionExpanded: Bool = false
@@ -108,6 +106,169 @@ class ProviderSettingsViewModel {
         }
     }
 
+    // MARK: - Remembering the selection
+
+    // The view model is created anew every time the settings or the sample sheet opens.
+    // Only the provider used to be saved, so the voice and every slider came back as defaults.
+
+    private var isRestoring = false
+    /// A book's own profile, when the sheet was opened for a book that already has one
+    private var preferredProfile: GenerationProfile?
+
+    private func persistSelection() {
+        guard !isRestoring, let providerId = selectedProviderId else { return }
+        let isLocal = providerManager.isLocalProvider(providerId)
+        // Nothing to remember before the voices of this provider are loaded
+        guard (isLocal && selectedProviderType == .local && !localVoices.isEmpty)
+                || (!isLocal && selectedProviderType == .cloud && !cloudVoices.isEmpty) else { return }
+        let voiceId = isLocal ? selectedLocalVoiceId : selectedCloudVoiceId
+        guard availableVoices.contains(where: { $0.id == voiceId }) else { return }
+        var settings = isLocal ? [
+            "rate": String(localVoiceRate),
+            "pitch": String(localVoicePitch),
+            "volume": String(localVoiceVolume)
+        ] : currentCloudSettings()
+        if !isLocal {
+            settings["speed"] = String(cloudVoiceSpeed)
+        }
+        PreferencesManager.shared.saveVoiceSelection(
+            PreferencesManager.VoiceSelection(voiceId: voiceId, settings: settings), for: providerId)
+    }
+
+    /// Brings back the voice and sliders for the selected provider, once its voices are known.
+    /// A book's own profile wins over what was last used in general.
+    private func restoreSelection() {
+        guard let providerId = selectedProviderId else { return }
+        let saved: PreferencesManager.VoiceSelection?
+        if let profile = preferredProfile, profile.providerId == providerId {
+            var settings = profile.settings
+            settings["speed"] = String(profile.voiceRate)
+            if settings["rate"] == nil {
+                settings["rate"] = String(profile.voiceRate)
+            }
+            saved = PreferencesManager.VoiceSelection(voiceId: profile.voiceId, settings: settings)
+        } else {
+            saved = PreferencesManager.shared.loadVoiceSelection(for: providerId)
+        }
+
+        isRestoring = true
+        defer {
+            isRestoring = false
+            persistSelection()
+        }
+
+        let isLocal = providerManager.isLocalProvider(providerId)
+        if let settings = saved?.settings {
+            func double(_ key: String) -> Double? { settings[key].flatMap(Double.init) }
+            if isLocal {
+                if let rate = double("rate") { localVoiceRate = Float(rate) }
+                if let pitch = double("pitch") { localVoicePitch = Float(pitch) }
+                if let volume = double("volume") { localVoiceVolume = Float(volume) }
+            } else {
+                if let speed = double("speed") { cloudVoiceSpeed = speed }
+                if let model = settings["model"], providerId == "openai" { openAIModel = model }
+                if let value = double("stability") { elevenLabsStability = value }
+                if let value = double("similarity_boost") { elevenLabsSimilarityBoost = value }
+                if let value = double("style") { elevenLabsStyle = value }
+                if let value = settings["use_speaker_boost"] { elevenLabsUseSpeakerBoost = value == "true" }
+            }
+        }
+
+        let voices = availableVoices
+        if let voiceId = saved?.voiceId, voices.contains(where: { $0.id == voiceId }) {
+            selectedVoiceId = voiceId
+        } else if !voices.contains(where: { $0.id == selectedVoiceId }) {
+            // Also clears a voice id left over from another provider
+            selectedVoiceId = nil
+        }
+        syncVoiceLanguage()
+    }
+
+    /// Opens with the provider, voice and sliders of `profile` (a book's saved generation profile).
+    func use(profile: GenerationProfile?) {
+        guard let profile else { return }
+        preferredProfile = profile
+        if profile.providerId != selectedProviderId {
+            selectProvider(profile.providerId)
+        } else if !availableVoices.isEmpty {
+            restoreSelection()
+        }
+    }
+
+    // MARK: - Language first, then voice
+
+    /// Language code chosen in the voice section ("en", "ru"). The voice list shows this language only.
+    var selectedVoiceLanguage: String? {
+        didSet {
+            guard selectedVoiceLanguage != oldValue, let selectedVoiceLanguage else { return }
+            UserDefaults.standard.set(selectedVoiceLanguage, forKey: Self.voiceLanguageKey)
+        }
+    }
+
+    private static let voiceLanguageKey = "voiceLanguage"
+
+    /// Languages covered by the voices of the selected provider
+    var voiceLanguages: [VoiceCatalog.Language] {
+        VoiceCatalog.languages(in: availableVoices)
+    }
+
+    /// A language step only helps when there is more than one to choose from
+    var showsLanguagePicker: Bool {
+        voiceLanguages.count > 1
+    }
+
+    /// Voices of the chosen language, best first
+    var filteredVoices: [Voice] {
+        let language = showsLanguagePicker ? selectedVoiceLanguage : nil
+        return VoiceCatalog.voices(availableVoices, inLanguage: language)
+    }
+
+    /// Apple voices only: the chosen language has nothing better than the preinstalled voices
+    var needsBetterVoiceHint: Bool {
+        selectedProviderType == .local && !VoiceCatalog.hasHighQualityVoice(filteredVoices)
+    }
+
+    var selectedLanguageName: String {
+        voiceLanguages.first { $0.code == selectedVoiceLanguage }?.displayName ?? "this language"
+    }
+
+    /// The user picked a language: show its voices and select the best one
+    func selectVoiceLanguage(_ code: String?) {
+        selectedVoiceLanguage = code
+        if !filteredVoices.contains(where: { $0.id == selectedVoiceId }) {
+            selectedVoiceId = bestVoice(in: filteredVoices)?.id
+        }
+    }
+
+    /// Keeps language and voice consistent after voices load or the provider changes.
+    /// A voice that is already selected decides the language, so a saved choice is never overridden.
+    private func syncVoiceLanguage() {
+        let languages = voiceLanguages
+        guard !languages.isEmpty else {
+            // Voices without a language (OpenAI): nothing to filter, but still select one
+            if !availableVoices.contains(where: { $0.id == selectedVoiceId }) {
+                selectedVoiceId = availableVoices.first?.id
+            }
+            return
+        }
+        let selectedVoice = availableVoices.first { $0.id == selectedVoiceId }
+        selectedVoiceLanguage = VoiceCatalog.initialLanguage(
+            saved: UserDefaults.standard.string(forKey: Self.voiceLanguageKey),
+            selectedVoice: selectedVoice,
+            available: languages,
+            systemLanguage: Locale.current.identifier)
+        if !filteredVoices.contains(where: { $0.id == selectedVoiceId }) {
+            selectedVoiceId = bestVoice(in: filteredVoices)?.id
+        }
+    }
+
+    /// System voices: best quality first, the user's own region ahead of others.
+    /// Cloud voices keep the provider's order.
+    private func bestVoice(in voices: [Voice]) -> Voice? {
+        guard selectedProviderType == .local else { return voices.first }
+        return VoiceCatalog.sorted(voices, preferredLanguage: Locale.current.identifier).first
+    }
+
     var voiceSpeed: Double {
         get {
             if selectedProviderType == .local {
@@ -140,10 +301,15 @@ class ProviderSettingsViewModel {
     }
 
     private func startObservingProviderManager() {
-        providerObservationTask = Task { @MainActor in
-            // Poll for changes periodically or implement a notification-based system
-            // For now, we'll rely on explicit refresh calls when needed
-            // This can be enhanced with withObservationTracking if needed
+        // Voices downloaded in System Settings while the app runs show up without a relaunch
+        providerObservationTask = Task { @MainActor [weak self] in
+            let changes = NotificationCenter.default
+                .notifications(named: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
+                .map { _ in () }
+
+            for await _ in changes {
+                self?.reloadLocalVoices()
+            }
         }
     }
 
@@ -217,12 +383,30 @@ class ProviderSettingsViewModel {
             // Load voices synchronously (local providers)
             localVoices = providerManager.fetchLocalVoices(for: providerId)
 
-            if selectedLocalVoiceId == nil, let firstVoice = localVoices.first {
-                selectedLocalVoiceId = firstVoice.id
-            }
+            // The saved voice if there is one, otherwise the best voice for the language
+            restoreSelection()
 
             logger.info("Loaded \(self.localVoices.count) local voices for \(providerId)")
         }
+    }
+
+    private func reloadLocalVoices() {
+        for provider in localProviders {
+            providerManager.invalidateVoiceCache(for: provider.providerId)
+        }
+
+        guard selectedProviderType == .local, let providerId = selectedProviderId else { return }
+
+        localVoices = providerManager.fetchLocalVoices(for: providerId)
+
+        // Keep the selection unless that voice was removed
+        if !localVoices.contains(where: { $0.id == selectedLocalVoiceId }) {
+            isRestoring = true
+            selectedLocalVoiceId = nil
+            isRestoring = false
+        }
+        // A voice downloaded just now may be the first good one for the chosen language
+        syncVoiceLanguage()
     }
 
     // MARK: - Cloud Provider Settings
@@ -378,9 +562,7 @@ class ProviderSettingsViewModel {
             let voices = try await providerManager.fetchVoices(for: providerId)
             cloudVoices = voices
 
-            if selectedCloudVoiceId == nil, let firstVoice = voices.first {
-                selectedCloudVoiceId = firstVoice.id
-            }
+            restoreSelection()
 
             logger.info("Loaded \(voices.count) voices for \(providerId)")
         } catch {
@@ -429,11 +611,6 @@ class ProviderSettingsViewModel {
             settings["similarity_boost"] = String(elevenLabsSimilarityBoost)
             settings["style"] = String(elevenLabsStyle)
             settings["use_speaker_boost"] = String(elevenLabsUseSpeakerBoost)
-
-        case "deepgram":
-            settings["encoding"] = deepgramEncoding
-            settings["sample_rate"] = String(deepgramSampleRate)
-            settings["bitrate"] = String(deepgramBitrate)
 
         default:
             break

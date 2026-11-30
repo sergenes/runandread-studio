@@ -112,7 +112,13 @@ class ExportViewModel {
 
         // Start accessing security-scoped resource
         let hasAccess = destinationURL.startAccessingSecurityScopedResource()
+        // Encoding a long book takes a while. Keep the Mac awake and the app out of App Nap.
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled],
+            reason: "Exporting audiobook"
+        )
         defer {
+            ProcessInfo.processInfo.endActivity(activity)
             if hasAccess {
                 destinationURL.stopAccessingSecurityScopedResource()
             }

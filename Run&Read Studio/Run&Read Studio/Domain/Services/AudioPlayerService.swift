@@ -30,6 +30,9 @@ class AudioPlayerService: NSObject {
     private var manifest: AudioManifest?
     private var bookId: BookId?
     private var timer: Timer?
+    private var lastSavedTime: TimeInterval = 0
+    /// How often the position is persisted while playing, so a quit loses little
+    private let autosaveInterval: TimeInterval = 5
     
     private let fileSystemManager: FileSystemManager
     private let playbackRepository: PlaybackRepository
@@ -49,8 +52,14 @@ class AudioPlayerService: NSObject {
     func loadAudiobook(bookId: BookId) async throws {
         logger.info("Loading audiobook for playback: \(bookId.value)")
         
-        // Stop current playback
+        // Stop current playback (this also saves the position of the previous book)
         stop()
+        
+        // Nothing below may save state for the previous book
+        player = nil
+        self.bookId = nil
+        currentTime = 0
+        currentPageNumber = 1
         
         // Load manifest
         let manifestPath = fileSystemManager.audioManifestPath(bookId: bookId)
@@ -62,7 +71,6 @@ class AudioPlayerService: NSObject {
         let decoder = JSONDecoder()
         let loadedManifest = try decoder.decode(AudioManifest.self, from: manifestData)
         self.manifest = loadedManifest
-        self.bookId = bookId
         
         // Load audio file
         let audioPath = fileSystemManager.mergedAudioPath(
@@ -76,6 +84,7 @@ class AudioPlayerService: NSObject {
         
         // Create player
         player = try AVAudioPlayer(contentsOf: audioPath)
+        self.bookId = bookId
         player?.delegate = self
         player?.prepareToPlay()
         player?.enableRate = true
@@ -84,10 +93,13 @@ class AudioPlayerService: NSObject {
         
         // Restore last playback position
         if let session = try? playbackRepository.loadSession(for: bookId) {
-            seek(to: session.position.timeInSeconds)
             playbackRate = session.playbackRate
             player?.rate = Float(playbackRate)
+            // A position at the very end would make the book look finished on open
+            let savedTime = session.position.timeInSeconds
+            seek(to: savedTime < duration - 1 ? savedTime : 0)
         }
+        lastSavedTime = currentTime
         
         logger.info("Audiobook loaded successfully, duration: \(self.duration)s")
     }
@@ -115,12 +127,14 @@ class AudioPlayerService: NSObject {
         logger.info("Playback paused")
     }
     
-    /// Stops playback and resets position
+    /// Stops playback. The position is kept so listening continues there next time.
     func stop() {
-        player?.stop()
+        if let player = player {
+            currentTime = player.currentTime
+        }
+        player?.pause()
         isPlaying = false
         stopTimer()
-        currentTime = 0
         savePlaybackState()
         logger.info("Playback stopped")
     }
@@ -237,6 +251,9 @@ class AudioPlayerService: NSObject {
                 guard let self = self, let player = self.player else { return }
                 self.currentTime = player.currentTime
                 self.updateCurrentPage()
+                if abs(self.currentTime - self.lastSavedTime) >= self.autosaveInterval {
+                    self.savePlaybackState()
+                }
             }
         }
     }
@@ -258,7 +275,8 @@ class AudioPlayerService: NSObject {
     }
     
     private func savePlaybackState() {
-        guard let bookId = bookId else { return }
+        // Without a loaded player there is no real position to store
+        guard let bookId = bookId, player != nil else { return }
         
         let session = PlaybackSession(
             bookId: bookId,
@@ -272,6 +290,7 @@ class AudioPlayerService: NSObject {
         )
         
         try? playbackRepository.saveSession(session)
+        lastSavedTime = currentTime
     }
 }
 
@@ -282,6 +301,8 @@ extension AudioPlayerService: AVAudioPlayerDelegate {
         Task { @MainActor in
             isPlaying = false
             stopTimer()
+            // Finished: the next session starts from the beginning
+            currentTime = 0
             savePlaybackState()
             logger.info("Playback finished")
         }

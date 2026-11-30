@@ -113,8 +113,7 @@ class SampleGenerationService {
             throw SampleGenerationError.providerNotFound
         }
 
-        let voices = provider.fetchVoices()
-        guard let voice = voices.first(where: { $0.id == voiceId }) else {
+        guard let voice = provider.voice(withId: voiceId) else {
             throw SampleGenerationError.voiceNotFound
         }
 
@@ -169,8 +168,7 @@ class SampleGenerationService {
             throw SampleGenerationError.providerNotFound
         }
 
-        let voices = provider.fetchVoices()
-        guard let voice = voices.first(where: { $0.id == voiceId }) else {
+        guard let voice = provider.voice(withId: voiceId) else {
             throw SampleGenerationError.voiceNotFound
         }
 

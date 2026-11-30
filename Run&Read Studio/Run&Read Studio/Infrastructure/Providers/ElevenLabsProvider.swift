@@ -13,6 +13,9 @@ class ElevenLabsProvider: TTSProviderAdapter {
     private let logger = Logger.tts
     private let apiBaseURL = "https://api.elevenlabs.io/v1"
 
+    /// Multilingual, so non-English books are read in their own language
+    static let defaultModelId = "eleven_multilingual_v2"
+
     var providerId: String { "elevenlabs" }
     var providerName: String { "ElevenLabs" }
 
@@ -44,15 +47,7 @@ class ElevenLabsProvider: TTSProviderAdapter {
 
         logger.info("Fetching voices from ElevenLabs")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw ProviderError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw ProviderError.apiError(statusCode: httpResponse.statusCode)
-        }
+        let data = try await ProviderHTTPClient.send(request, providerName: providerName)
 
         let decoder = JSONDecoder()
         let voicesResponse = try decoder.decode(ElevenLabsVoicesResponse.self, from: data)
@@ -84,7 +79,7 @@ class ElevenLabsProvider: TTSProviderAdapter {
         // If narration guidance is needed, it should be prepended to the text itself
 
         // Parse settings with defaults
-        let modelId = settings["model_id"] ?? "eleven_monolingual_v1"
+        let modelId = settings["model_id"] ?? Self.defaultModelId
         let stability = Double(settings["stability"] ?? "0.5") ?? 0.5
         let similarityBoost = Double(settings["similarity_boost"] ?? "0.75") ?? 0.75
         let style = Double(settings["style"] ?? "0.0") ?? 0.0
@@ -112,18 +107,7 @@ class ElevenLabsProvider: TTSProviderAdapter {
         logger.info("Synthesizing \(text.count) characters with ElevenLabs (voice: \(voice.name), model: \(modelId))")
 
         // Perform request
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw ProviderError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            if let errorMessage = String(data: data, encoding: .utf8) {
-                logger.error("ElevenLabs API error: \(errorMessage)")
-            }
-            throw ProviderError.apiError(statusCode: httpResponse.statusCode)
-        }
+        let data = try await ProviderHTTPClient.send(request, providerName: providerName)
 
         let duration = Date().timeIntervalSince(startTime)
 

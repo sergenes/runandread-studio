@@ -297,8 +297,8 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Run And Read Studio";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
-				INFOPLIST_KEY_NSFileProviderDomainUsageDescription = "To import the books and export the audio";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "AnswerSolutions LLC 2026";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -345,8 +345,8 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Run And Read Studio";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
-				INFOPLIST_KEY_NSFileProviderDomainUsageDescription = "To import the books and export the audio";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "AnswerSolutions LLC 2026";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

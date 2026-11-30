@@ -32,28 +32,55 @@ class AppleTTSProvider: LocalProviderAdapter {
 
     // MARK: - Voice Fetching
 
+    /// Narration voices, best match for the system language first
     func fetchVoices() -> [Voice] {
-        let allVoices = AVSpeechSynthesisVoice.speechVoices()
+        let narrationVoices = AVSpeechSynthesisVoice.speechVoices()
+            .filter { avVoice in
+                VoiceCatalog.isNarrationVoice(
+                    identifier: avVoice.identifier,
+                    isNovelty: avVoice.voiceTraits.contains(.isNoveltyVoice)
+                )
+            }
+            .map(makeVoice)
 
-        // Filter to enhanced/premium quality voices only
-        let enhancedVoices = allVoices.filter { voice in
-            // Check for enhanced quality indicators
-            // AVSpeechSynthesisVoice doesn't expose quality directly on macOS
-            // We filter by checking for specific voice characteristics
-            isEnhancedVoice(voice)
+        logger.info("Fetched \(narrationVoices.count) narration voices from Apple TTS")
+
+        return VoiceCatalog.sorted(
+            narrationVoices,
+            preferredLanguage: AVSpeechSynthesisVoice.currentLanguageCode()
+        )
+    }
+
+    func voice(withId voiceId: String) -> Voice? {
+        AVSpeechSynthesisVoice(identifier: voiceId).map(makeVoice)
+    }
+
+    private func makeVoice(from avVoice: AVSpeechSynthesisVoice) -> Voice {
+        let quality = voiceQuality(of: avVoice)
+        return Voice(
+            id: avVoice.identifier,
+            name: avVoice.name,
+            description: "\(quality.displayName) quality - \(avVoice.language)",
+            language: avVoice.language,
+            gender: parseGender(from: avVoice),
+            previewURL: nil,
+            quality: quality
+        )
+    }
+
+    private func voiceQuality(of avVoice: AVSpeechSynthesisVoice) -> Voice.Quality {
+        switch avVoice.quality {
+        case .premium: return .premium
+        case .enhanced: return .enhanced
+        default: return .standard
         }
+    }
 
-        logger.info("Fetched \(enhancedVoices.count) enhanced voices from Apple TTS")
-
-        return enhancedVoices.map { avVoice in
-            Voice(
-                id: avVoice.identifier,
-                name: avVoice.name,
-                description: "Enhanced quality - \(avVoice.language)",
-                language: avVoice.language,
-                gender: parseGender(from: avVoice),
-                previewURL: nil
-            )
+    private func parseGender(from avVoice: AVSpeechSynthesisVoice) -> Voice.Gender? {
+        switch avVoice.gender {
+        case .male: return .male
+        case .female: return .female
+        default: return nil
         }
     }
 
@@ -66,6 +93,7 @@ class AppleTTSProvider: LocalProviderAdapter {
 
         // Create output file URL
         let outputURL = try createOutputFileURL()
+        let pcmURL = outputURL.deletingPathExtension().appendingPathExtension("caf")
 
         // Create utterance
         let utterance = AVSpeechUtterance(string: text)
@@ -74,66 +102,39 @@ class AppleTTSProvider: LocalProviderAdapter {
         utterance.pitchMultiplier = settings.avSpeechPitch // Convert user pitch to AVSpeech pitch
         utterance.volume = settings.volume
 
-        // Synthesize to file
-        try await synthesizeToFile(utterance: utterance, outputURL: outputURL)
+        // The session owns the synthesizer. Reading its result after the await
+        // keeps both alive until synthesis has really finished.
+        let session = SpeechFileSession(pcmURL: pcmURL)
+        defer { try? FileManager.default.removeItem(at: pcmURL) }
+
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                session.start(utterance, continuation: continuation)
+            }
+        } onCancel: {
+            session.cancel()
+        }
+
+        let audioDuration = session.writtenDuration
+        guard audioDuration > 0 else {
+            throw AppleTTSError.noAudioProduced
+        }
+
+        // AAC encoding of a few minutes of audio is too slow for the main actor
+        try await Task.detached(priority: .userInitiated) {
+            try AppleTTSProvider.convertToM4A(from: pcmURL, to: outputURL)
+        }.value
 
         let duration = Date().timeIntervalSince(startTime)
-
-        // Estimate audio duration based on text length and rate
-        let estimatedAudioDuration = estimateAudioDuration(
-            characterCount: text.count,
-            rate: settings.rate
-        )
-
         logger.info("Synthesis completed: \(outputURL.path) in \(String(format: "%.2f", duration))s")
 
         return LocalSynthesisResult(
             audioFileURL: outputURL,
-            durationSeconds: estimatedAudioDuration
+            durationSeconds: audioDuration
         )
     }
 
     // MARK: - Private Helpers
-
-    private func isEnhancedVoice(_ voice: AVSpeechSynthesisVoice) -> Bool {
-        // Heuristic: Enhanced voices typically have longer identifiers or specific naming patterns
-        // Examples of enhanced voices: "com.apple.voice.enhanced.en-US.Samantha"
-        // Standard voices: "com.apple.speech.synthesis.voice.Alex"
-
-        let identifier = voice.identifier.lowercased()
-
-        // Check for "enhanced" or "premium" in identifier
-        if identifier.contains("enhanced") || identifier.contains("premium") {
-            return true
-        }
-
-        // Check for newer Siri voices (typically higher quality)
-        if identifier.contains("siri") {
-            return true
-        }
-
-        // Filter out novelty/character voices
-        let noveltyKeywords = ["bad", "bells", "boing", "bubbles", "cellos", "zarvox", "trinoids"]
-        if noveltyKeywords.contains(where: { identifier.contains($0) }) {
-            return false
-        }
-
-        // For English, prefer certain high-quality voices
-        if voice.language.starts(with: "en") {
-            let qualityNames = ["samantha", "alex", "victoria", "allison", "ava", "susan", "karen"]
-            return qualityNames.contains(where: { voice.name.lowercased().contains($0) })
-        }
-
-        // Default: include if it's not obviously a novelty voice
-        return true
-    }
-
-    private func parseGender(from voice: AVSpeechSynthesisVoice) -> Voice.Gender? {
-        // AVSpeechSynthesisVoice doesn't provide gender info
-        // We can infer from common voice names, but this is unreliable
-        // For now, return nil (gender neutral)
-        return nil
-    }
 
     private func createOutputFileURL() throws -> URL {
         let tempDir = fileManager.createTempDirectory()
@@ -141,92 +142,7 @@ class AppleTTSProvider: LocalProviderAdapter {
         return tempDir.appendingPathComponent(filename)
     }
 
-    private func synthesizeToFile(utterance: AVSpeechUtterance, outputURL: URL) async throws {
-        if #available(macOS 14.0, *) {
-            // Use writeUtterance API for macOS 14+
-            try await synthesizeWithWriteAPI(utterance: utterance, outputURL: outputURL)
-        } else {
-            // For older macOS, create a dummy file as placeholder
-            // In production, you'd want to use NSSpeechSynthesizer instead
-            logger.warning("macOS 14+ required for AVSpeechSynthesizer file output. Creating placeholder.")
-
-            // Create empty placeholder file
-            FileManager.default.createFile(atPath: outputURL.path, contents: Data())
-        }
-    }
-
-    @available(macOS 14.0, *)
-    private func synthesizeWithWriteAPI(utterance: AVSpeechUtterance, outputURL: URL) async throws {
-        let synthesizer = AVSpeechSynthesizer()
-
-        return try await withCheckedThrowingContinuation { continuation in
-            var hasResumed = false
-            var audioBuffers: [AVAudioPCMBuffer] = []
-            var bufferFormat: AVAudioFormat?
-
-            // Write utterance to buffer and collect buffers
-            synthesizer.write(utterance) { buffer in
-                guard !hasResumed else { return }
-
-                if let pcmBuffer = buffer as? AVAudioPCMBuffer, pcmBuffer.frameLength > 0 {
-                    // Store the format from the first buffer
-                    if bufferFormat == nil {
-                        bufferFormat = pcmBuffer.format
-                    }
-
-                    // Collect audio buffers
-                    audioBuffers.append(pcmBuffer)
-                    self.logger.debug("Received buffer: \(pcmBuffer.frameLength) frames")
-                } else {
-                    // Buffer is nil - synthesis complete
-                    self.logger.info("Synthesis complete. Received \(audioBuffers.count) buffers")
-
-                    guard !hasResumed else { return }
-                    hasResumed = true
-
-                    // Write collected buffers to file
-                    do {
-                        guard let format = bufferFormat, !audioBuffers.isEmpty else {
-                            throw ProviderError.invalidResponse
-                        }
-
-                        // Calculate total frame count
-                        let totalFrames = audioBuffers.reduce(0) { $0 + AVAudioFrameCount($1.frameLength) }
-
-                        // Create output file with PCM format first, then convert to m4a
-                        let pcmURL = outputURL.deletingPathExtension().appendingPathExtension("caf")
-
-                        let audioFile = try AVAudioFile(
-                            forWriting: pcmURL,
-                            settings: format.settings,
-                            commonFormat: format.commonFormat,
-                            interleaved: format.isInterleaved
-                        )
-
-                        // Write all buffers
-                        for buffer in audioBuffers {
-                            try audioFile.write(from: buffer)
-                        }
-
-                        // Convert to m4a format
-                        try self.convertToM4A(from: pcmURL, to: outputURL)
-
-                        // Clean up PCM file
-                        try? FileManager.default.removeItem(at: pcmURL)
-
-                        self.logger.info("Audio file written: \(outputURL.path)")
-                        continuation.resume()
-
-                    } catch {
-                        self.logger.error("Failed to write audio file: \(error)")
-                        continuation.resume(throwing: ProviderError.networkError(error))
-                    }
-                }
-            }
-        }
-    }
-
-    private func convertToM4A(from inputURL: URL, to outputURL: URL) throws {
+    nonisolated private static func convertToM4A(from inputURL: URL, to outputURL: URL) throws {
         let inputFile = try AVAudioFile(forReading: inputURL)
         let format = inputFile.processingFormat
 
@@ -251,32 +167,212 @@ class AppleTTSProvider: LocalProviderAdapter {
             try outputFile.write(from: buffer)
         }
     }
+}
 
-    private func estimateAudioDuration(characterCount: Int, rate: Float) -> Double {
-        // Rough estimate: 150 words per minute at normal speed, ~5 chars per word
-        let wordsPerMinute = 150.0 * Double(rate)
-        let charsPerMinute = wordsPerMinute * 5.0
-        let minutes = Double(characterCount) / charsPerMinute
-        return minutes * 60.0
+// MARK: - Errors
+
+enum AppleTTSError: LocalizedError {
+    case noAudioProduced
+    case timedOut
+
+    var errorDescription: String? {
+        switch self {
+        case .noAudioProduced:
+            return "The system voice produced no audio for this text"
+        case .timedOut:
+            return "The system voice stopped responding"
+        }
     }
 }
 
-// MARK: - Synthesis Delegate
+// MARK: - Speech File Session
 
-private class SynthesisDelegate: NSObject, AVSpeechSynthesizerDelegate {
-    private let onFinish: () -> Void
-    private let onError: (Error) -> Void
+/// Renders one utterance into a PCM file.
+///
+/// Callbacks arrive on a system queue, so all state is guarded by a lock.
+/// The session finishes exactly once, on whichever comes first: the delegate's
+/// didFinish after the last marker buffer, a quiet period after didFinish or after
+/// a marker buffer, didCancel, a write error, task cancellation, or a stall.
+nonisolated private final class SpeechFileSession: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    /// Synthesis runs much faster than real time. This long without a single
+    /// buffer means the voice service has stalled.
+    private static let stallTimeout: TimeInterval = 60
+    /// Fallback when didFinish arrived without a preceding marker buffer
+    private static let quietPeriodAfterDidFinish: TimeInterval = 0.5
+    /// Fallback when only marker buffers arrive and didFinish never does.
+    /// Must be longer than the pause between two chunks of one utterance.
+    private static let quietPeriodAfterMarker: TimeInterval = 5
 
-    init(onFinish: @escaping () -> Void, onError: @escaping (Error) -> Void) {
-        self.onFinish = onFinish
-        self.onError = onError
+    private let synthesizer = AVSpeechSynthesizer()
+    private let pcmURL: URL
+    private let lock = NSLock()
+
+    private var continuation: CheckedContinuation<Void, Error>?
+    private var audioFile: AVAudioFile?
+    private var writtenFrames: AVAudioFramePosition = 0
+    private var sampleRate: Double = 0
+    private var lastActivity = Date()
+    private var isFinished = false
+    private var didFinishSpeaking = false
+    private var lastBufferWasMarker = false
+    private var sawMarker = false
+
+    init(pcmURL: URL) {
+        self.pcmURL = pcmURL
+        super.init()
+        synthesizer.delegate = self
     }
 
+    /// Seconds of audio written so far
+    var writtenDuration: Double {
+        lock.withLock { sampleRate > 0 ? Double(writtenFrames) / sampleRate : 0 }
+    }
+
+    func start(_ utterance: AVSpeechUtterance, continuation: CheckedContinuation<Void, Error>) {
+        let alreadyFinished = lock.withLock { () -> Bool in
+            if isFinished { return true }
+            self.continuation = continuation
+            lastActivity = Date()
+            return false
+        }
+
+        // Cancelled before synthesis could start
+        if alreadyFinished {
+            continuation.resume(throwing: CancellationError())
+            return
+        }
+
+        synthesizer.write(utterance) { [weak self] buffer in
+            self?.handle(buffer)
+        }
+
+        // Watchdog. Its strong reference also keeps the session alive until it finishes.
+        Task.detached {
+            while true {
+                try? await Task.sleep(for: .milliseconds(250))
+                switch self.watchdogState() {
+                case .finished:
+                    return
+                case .drained:
+                    self.finish(with: .success(()))
+                    return
+                case .stalled:
+                    self.stopSpeaking()
+                    self.finish(with: .failure(AppleTTSError.timedOut))
+                    return
+                case .active:
+                    continue
+                }
+            }
+        }
+    }
+
+    func cancel() {
+        stopSpeaking()
+        finish(with: .failure(CancellationError()))
+    }
+
+    // MARK: Buffers
+
+    private func handle(_ buffer: AVAudioBuffer) {
+        guard let pcmBuffer = buffer as? AVAudioPCMBuffer, pcmBuffer.frameLength > 0 else {
+            // A zero-length buffer is NOT the end of the utterance. Current macOS sends one
+            // after every chunk of roughly 12 seconds, older releases only once at the end.
+            // Stopping at the first one cuts a long segment down to its first chunk.
+            lock.withLock {
+                lastActivity = Date()
+                lastBufferWasMarker = true
+                sawMarker = true
+            }
+            return
+        }
+
+        let writeError = lock.withLock { () -> Error? in
+            guard !isFinished else { return nil }
+            lastActivity = Date()
+            lastBufferWasMarker = false
+
+            do {
+                if audioFile == nil {
+                    let format = pcmBuffer.format
+                    audioFile = try AVAudioFile(
+                        forWriting: pcmURL,
+                        settings: format.settings,
+                        commonFormat: format.commonFormat,
+                        interleaved: format.isInterleaved
+                    )
+                    sampleRate = format.sampleRate
+                }
+                try audioFile?.write(from: pcmBuffer)
+                writtenFrames += AVAudioFramePosition(pcmBuffer.frameLength)
+                return nil
+            } catch {
+                return error
+            }
+        }
+
+        if let writeError {
+            stopSpeaking()
+            finish(with: .failure(writeError))
+        }
+    }
+
+    // MARK: AVSpeechSynthesizerDelegate
+
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        onFinish()
+        // didFinish right after a marker buffer means every chunk was delivered.
+        // In any other order, let the watchdog wait for the buffers to go quiet.
+        let isComplete = lock.withLock { () -> Bool in
+            didFinishSpeaking = true
+            return lastBufferWasMarker
+        }
+        if isComplete {
+            finish(with: .success(()))
+        }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        onError(ProviderError.invalidResponse)
+        finish(with: .failure(CancellationError()))
+    }
+
+    // MARK: Completion
+
+    private enum WatchdogState {
+        case active, drained, stalled, finished
+    }
+
+    private func watchdogState() -> WatchdogState {
+        lock.withLock {
+            if isFinished { return .finished }
+
+            let idle = Date().timeIntervalSince(lastActivity)
+            if didFinishSpeaking && idle > Self.quietPeriodAfterDidFinish {
+                return .drained
+            }
+            if sawMarker && lastBufferWasMarker && idle > Self.quietPeriodAfterMarker {
+                return .drained
+            }
+            return idle > Self.stallTimeout ? .stalled : .active
+        }
+    }
+
+    private func stopSpeaking() {
+        DispatchQueue.main.async {
+            self.synthesizer.stopSpeaking(at: .immediate)
+        }
+    }
+
+    private func finish(with result: Result<Void, Error>) {
+        let pending = lock.withLock { () -> CheckedContinuation<Void, Error>? in
+            guard !isFinished else { return nil }
+            isFinished = true
+            // Releasing the file flushes and closes it before conversion reads it
+            audioFile = nil
+            let pending = continuation
+            continuation = nil
+            return pending
+        }
+
+        pending?.resume(with: result)
     }
 }

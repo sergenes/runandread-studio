@@ -32,6 +32,10 @@ protocol LocalProviderAdapter: TTSProviderProtocol {
     /// - Returns: Array of available voices
     func fetchVoices() -> [Voice]
 
+    /// Look up a voice by identifier without the listing filters, so a saved
+    /// profile keeps working when the voice list rules change
+    func voice(withId voiceId: String) -> Voice?
+
     /// Synthesize text to audio file
     /// - Parameters:
     ///   - text: The text to synthesize
@@ -132,6 +136,15 @@ extension Voice {
             case .standard: return "Standard"
             case .enhanced: return "Enhanced"
             case .premium: return "Premium"
+            }
+        }
+
+        /// Higher is better
+        var rank: Int {
+            switch self {
+            case .standard: return 0
+            case .enhanced: return 1
+            case .premium: return 2
             }
         }
     }

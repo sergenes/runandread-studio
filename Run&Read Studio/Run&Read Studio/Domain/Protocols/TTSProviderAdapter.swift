@@ -63,6 +63,8 @@ struct Voice: Codable, Identifiable {
     let language: String?
     let gender: Gender?
     let previewURL: String?
+    /// Known for local system voices only
+    var quality: Quality? = nil
     
     enum Gender: String, Codable {
         case male

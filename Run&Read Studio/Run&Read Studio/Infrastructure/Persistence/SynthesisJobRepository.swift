@@ -128,6 +128,8 @@ class SynthesisJobRepository {
             try FileManager.default.removeItem(at: jobPath)
             logger.info("Deleted job \(jobId)")
         }
+
+        fileSystemManager.deleteJobAudio(bookId: bookId, jobId: jobId)
     }
 
     /// Delete all jobs for a book
@@ -140,21 +142,61 @@ class SynthesisJobRepository {
         }
     }
 
-    /// Delete incomplete jobs (draft, ready, paused, failed) for a book
-    /// Keeps completed and canceled jobs
+    /// Delete every job that did not complete, together with its segment audio.
+    /// Keeps completed jobs. Only call when no job of this book is generating.
     func deleteIncompleteJobs(for bookId: BookId) throws {
         let jobs = try loadAllJobs(for: bookId)
 
-        let incompleteJobs = jobs.filter { job in
-            job.status == .draft || job.status == .ready ||
-            job.status == .paused || job.status == .failed
-        }
+        let incompleteJobs = jobs.filter { $0.status != .completed }
 
         for job in incompleteJobs {
             try deleteJob(for: bookId, jobId: job.id)
         }
 
         logger.info("Deleted \(incompleteJobs.count) incomplete jobs for book \(bookId.value)")
+    }
+
+    // MARK: - Recovery
+
+    /// Repairs a job after an interrupted run and saves it when something changed.
+    /// - Parameter verifyAudio: when false, done segments are trusted without a file check
+    @discardableResult
+    func recoverJob(_ job: SynthesisJob, verifyAudio: Bool = true) throws -> SynthesisJob {
+        let (recovered, changed) = job.recoveredAfterInterruption { segment in
+            guard verifyAudio else { return true }
+            guard let filename = segment.audioAssetPath else { return false }
+            return fileSystemManager.existingSegmentAudioURL(
+                bookId: job.bookId,
+                jobId: job.id,
+                filename: filename
+            ) != nil
+        }
+
+        if changed {
+            try saveJob(recovered, for: job.bookId)
+            logger.info("Recovered job \(job.id): status \(recovered.status.rawValue), \(recovered.completedSegments) of \(recovered.segments.count) segments complete")
+        }
+        return recovered
+    }
+
+    /// Call once at launch, before any generation starts. A job still marked
+    /// running on disk at that point was interrupted by a quit or a crash.
+    func recoverInterruptedJobs() {
+        for bookId in fileSystemManager.scanLibrary() {
+            guard let jobs = try? loadAllJobs(for: bookId) else { continue }
+            let hasMergedAudio = fileSystemManager.hasMergedAudio(bookId: bookId)
+
+            for job in jobs where job.status != .canceled {
+                // A completed book whose stitched file still exists stays usable
+                // even if its segment files are gone (older builds kept them in temp).
+                let verifyAudio = !(job.status == .completed && hasMergedAudio)
+                do {
+                    try recoverJob(job, verifyAudio: verifyAudio)
+                } catch {
+                    logger.error("Failed to recover job \(job.id): \(error.localizedDescription)")
+                }
+            }
+        }
     }
 
     // MARK: - File Paths

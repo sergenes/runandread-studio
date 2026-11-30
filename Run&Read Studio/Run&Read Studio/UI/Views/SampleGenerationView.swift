@@ -68,10 +68,14 @@ struct SampleGenerationView: View {
         .frame(width: 650, height: 750)
         .background(Color(nsColor: .windowBackgroundColor))
         .task {
-            // Sync with provider settings
+            // A book that already has a generation profile opens with its own
+            // provider, voice and speed, not with whatever was used last.
+            providerViewModel.use(profile: viewModel.book.generationProfile)
             if let providerId = providerViewModel.selectedProviderId {
                 viewModel.selectedProviderId = providerId
             }
+            viewModel.selectedVoiceId = providerViewModel.selectedVoiceId
+            viewModel.voiceSpeed = providerViewModel.voiceSpeed
         }
         .onChange(of: providerViewModel.selectedProviderId) { oldValue, newValue in
             viewModel.selectedProviderId = newValue
@@ -106,20 +110,12 @@ struct SampleGenerationView: View {
                 HStack(spacing: 16) {
                     // Voice Selection
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Voice")
+                        Text("Language and Voice")
                             .font(.caption)
                             .foregroundColor(.secondary)
 
-                        Picker("Voice", selection: $providerViewModel.selectedVoiceId) {
-                            ForEach(providerViewModel.availableVoices) { voice in
-                                if let d = voice.description {
-                                    Text("\(voice.name) - \(d)").tag(voice.id as String?)
-                                } else {
-                                    Text("\(voice.name)").tag(voice.id as String?)
-                                }
-                            }
-                        }
-                        .pickerStyle(.menu)
+                        VoiceLanguagePicker(viewModel: providerViewModel)
+                        FilteredVoicePicker(viewModel: providerViewModel)
                         .frame(maxWidth: .infinity)
                     }
 

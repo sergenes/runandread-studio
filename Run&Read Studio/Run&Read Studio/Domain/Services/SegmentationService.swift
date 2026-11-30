@@ -78,9 +78,11 @@ class DefaultSegmentationService: SegmentationService {
         return segments
     }
     
-    private func splitIntoSentences(_ text: String) -> [String] {
-        // Simple sentence splitting (can be improved with NLP)
-        let pattern = "[.!?]+\\s+"
+    func splitIntoSentences(_ text: String) -> [String] {
+        // Simple sentence splitting (can be improved with NLP).
+        // Group 1 is the terminal punctuation, which stays with its sentence
+        // so the voice keeps sentence pauses and question intonation.
+        let pattern = "([.!?]+)\\s+"
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return [text]
         }
@@ -92,12 +94,13 @@ class DefaultSegmentationService: SegmentationService {
         var lastIndex = text.startIndex
 
         for match in matches {
-            if let range = Range(match.range, in: text) {
-                let sentence = String(text[lastIndex..<range.lowerBound])
+            if let punctuation = Range(match.range(at: 1), in: text),
+               let separator = Range(match.range, in: text) {
+                let sentence = String(text[lastIndex..<punctuation.upperBound])
                 if !sentence.isEmpty {
                     components.append(sentence)
                 }
-                lastIndex = range.upperBound
+                lastIndex = separator.upperBound
             }
         }
 
@@ -111,7 +114,7 @@ class DefaultSegmentationService: SegmentationService {
 
         return components
     }
-    
+
     private func hardSplit(_ text: String, maxLength: Int) -> [String] {
         var chunks: [String] = []
         var remaining = text

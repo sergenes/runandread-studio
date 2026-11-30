@@ -87,6 +87,34 @@ struct AboutView: View {
                         Text("Run&Read is committed to respecting intellectual property rights. Please use this app only for your personally purchased digital content or for works that are in the public domain.")
                     }
                     
+                    // Acknowledgements Section
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Acknowledgements")
+                            .font(.title3)
+                            .bold()
+
+                        Text("MP3 encoding uses LAME through the SwiftLAME package. Both are licensed under the GNU Lesser General Public License, version 2.1. The source code of Run&Read Studio is public, so the app can be rebuilt with a modified version of LAME.")
+
+                        Link(destination: URL(string: "https://lame.sourceforge.io")!) {
+                            Label("LAME project", systemImage: "arrow.up.right.square")
+                        }
+                        Link(destination: URL(string: "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html")!) {
+                            Label("LGPL 2.1 license text", systemImage: "arrow.up.right.square")
+                        }
+                        Link(destination: URL(string: "https://github.com/sergenes/runandread-studio")!) {
+                            Label("Run&Read Studio source code", systemImage: "arrow.up.right.square")
+                        }
+
+                        Text("This app also uses these open-source packages:")
+                            .padding(.top, 4)
+
+                        ForEach(Self.acknowledgedPackages, id: \.name) { package in
+                            Text("\(package.name): \(package.license)")
+                                .font(.callout)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+
                     Divider()
                     
                     // Links and Support
@@ -129,6 +157,16 @@ struct AboutView: View {
         .background(Color(NSColor.windowBackgroundColor))
     }
     
+    private static let acknowledgedPackages: [(name: String, license: String)] = [
+        ("ZIPFoundation, © Thomas Zoechling", "MIT License"),
+        ("EPUBKit, © Witek Bobrowski", "MIT License"),
+        ("SwiftSoup, © Jonathan Hedley and contributors", "MIT License"),
+        ("AEXML, © Marko Tadić", "MIT License"),
+        ("Zip, © Roy Marmelstein", "MIT License"),
+        ("LRUCache, © Nick Lockwood", "MIT License"),
+        ("Swift Atomics, © Apple Inc. and the Swift project authors", "Apache License 2.0")
+    ]
+
     private func reportIssue() {
         let subject = "Run&Read Studio Support/Feedback Report"
         let body = """

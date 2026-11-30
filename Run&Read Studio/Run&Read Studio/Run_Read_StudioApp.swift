@@ -11,6 +11,11 @@ import SwiftUI
 struct Run_Read_StudioApp: App {
     @State private var showingAbout = false
     @State private var showingHelp = false
+
+    init() {
+        // Nothing generates yet, so any job still marked running was interrupted
+        SynthesisJobRepository.shared.recoverInterruptedJobs()
+    }
     
     var body: some Scene {
         WindowGroup {

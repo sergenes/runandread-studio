@@ -19,7 +19,7 @@ class DeepgramProvider: TTSProviderAdapter {
     var capabilities: ProviderCapabilities {
         ProviderCapabilities(
             maxTextLength: 2000, // Deepgram's typical limit per request
-            supportedFormats: [.mp3, .wav, .opus, .aac, .flac],
+            supportedFormats: [.mp3],
             supportsStreaming: true,
             supportsVoiceCloning: false,
             requiresAPIKey: true
@@ -144,30 +144,15 @@ class DeepgramProvider: TTSProviderAdapter {
             throw ProviderError.noAPIKey
         }
 
-        // Parse settings with defaults
         let model = voice.id // Use voice ID as model name
-        let encoding = settings["encoding"] ?? "mp3" // linear16, mulaw, alaw, mp3, etc.
 
-        // Build request
+        // Always MP3: it is the only encoding the pipeline can store and stitch.
+        // MP3 does not accept sample_rate, bit_rate or container parameters.
         var urlComponents = URLComponents(string: "\(apiBaseURL)/speak")!
-        var queryItems: [URLQueryItem] = [
+        urlComponents.queryItems = [
             URLQueryItem(name: "model", value: model),
-            URLQueryItem(name: "encoding", value: encoding)
+            URLQueryItem(name: "encoding", value: "mp3")
         ]
-
-        // MP3 encoding has built-in parameters and doesn't accept sample_rate, bit_rate, or container
-        // Other encodings (linear16, opus, etc.) require these parameters
-        if encoding != "mp3" {
-            let sampleRate = Int(settings["sample_rate"] ?? "24000") ?? 24000
-            let bitRate = Int(settings["bitrate"] ?? "128000") ?? 128000
-            let container = settings["container"] ?? "none" // none, wav, ogg
-
-            queryItems.append(URLQueryItem(name: "sample_rate", value: String(sampleRate)))
-            queryItems.append(URLQueryItem(name: "bit_rate", value: String(bitRate)))
-            queryItems.append(URLQueryItem(name: "container", value: container))
-        }
-
-        urlComponents.queryItems = queryItems
 
         var request = URLRequest(url: urlComponents.url!)
         request.httpMethod = "POST"
@@ -183,18 +168,7 @@ class DeepgramProvider: TTSProviderAdapter {
         logger.info("Synthesizing \(text.count) characters with Deepgram (voice: \(voice.name), model: \(model))")
 
         // Perform request
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw ProviderError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            if let errorMessage = String(data: data, encoding: .utf8) {
-                logger.error("Deepgram API error: \(errorMessage)")
-            }
-            throw ProviderError.apiError(statusCode: httpResponse.statusCode)
-        }
+        let data = try await ProviderHTTPClient.send(request, providerName: providerName)
 
         let duration = Date().timeIntervalSince(startTime)
 

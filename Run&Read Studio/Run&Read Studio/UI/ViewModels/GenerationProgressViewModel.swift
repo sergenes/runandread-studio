@@ -186,6 +186,12 @@ class GenerationProgressViewModel {
         }
     }
 
+    /// Continue a job from an earlier session instead of creating a new one
+    func resumeJob(_ existingJob: SynthesisJob) async {
+        self.job = existingJob
+        await resumeJob()
+    }
+
     /// Resume a paused job
     func resumeJob() async {
         guard let job = job else {

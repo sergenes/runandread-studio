@@ -16,6 +16,8 @@ struct BookDetailView: View {
     @State private var showingExport = false
     @State private var showingDeleteConfirmation = false
     @State private var resumableJob: SynthesisJob?
+    /// Set only when the user chose to continue the existing job
+    @State private var jobToResume: SynthesisJob?
     @State private var expandedPageId: PageId?
     @State private var audioStatus: BookAudioStatus?
     @State private var storageUsage: UInt64?
@@ -35,6 +37,7 @@ struct BookDetailView: View {
             .onChange(of: showingGenerationProgress) { _, newValue in
                 // When generation sheet is dismissed, refresh audio status
                 if !newValue {
+                    jobToResume = nil
                     Task {
                         // Refresh audio status and check for resumable jobs
                         await checkForResumableJob()
@@ -219,7 +222,8 @@ struct BookDetailView: View {
                 book: book,
                 providerId: profile.providerId,
                 voiceId: profile.voiceId,
-                settings: profile.settings
+                settings: profile.settings,
+                resumingJob: jobToResume
             )
         }
     }
@@ -229,6 +233,7 @@ struct BookDetailView: View {
         if let job = resumableJob {
             JobSummaryView(book: book, job: job) {
                 showingJobSummary = false
+                jobToResume = job
                 showingGenerationProgress = true
             }
         }
@@ -421,6 +426,7 @@ struct BookDetailView: View {
             // Check for resumable job first (highest priority)
             if let job = resumableJob, job.status == .paused {
                 ActionButton(title: "Continue Generation", style: .primary) {
+                    jobToResume = job
                     showingGenerationProgress = true
                 }
                 .accessibilityLabel("Continue generation")

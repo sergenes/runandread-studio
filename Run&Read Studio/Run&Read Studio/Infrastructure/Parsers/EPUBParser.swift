@@ -66,6 +66,23 @@ class EPUBParser: DocumentParser {
         )
     }
 
+    // MARK: - Front/Back Matter
+
+    private static let frontOrBackMatterNames: Set<String> = [
+        "cover", "coverpage", "coverimage",
+        "title", "titlepage", "halftitle", "halftitlepage",
+        "colophon", "imprint",
+        "copyright", "copyrightpage",
+        "endnote", "endnotes"
+    ]
+
+    /// Matches on the whole file name with digits and separators removed.
+    /// A substring match would drop chapters named "Section0001" or "subtitle".
+    static func isFrontOrBackMatter(fileName: String) -> Bool {
+        let letters = String(fileName.lowercased().filter { $0.isLetter })
+        return frontOrBackMatterNames.contains(letters)
+    }
+
     // MARK: - Content Extraction (iOS Approach)
 
     /// Extract content from EPUB document using spine order and SwiftSoup
@@ -85,15 +102,9 @@ class EPUBParser: DocumentParser {
             }
         }
 
-        // Filter out front/back matter sections
-        let strippedSections: [String] = [
-            "title", "section", "cover", "colophon", "imprint", "endnote", "copyright"
-        ]
-
         return contentFiles
             .filter { url in
-                let lastPathComponent = url.deletingPathExtension().lastPathComponent.lowercased()
-                return !strippedSections.contains(where: lastPathComponent.contains)
+                !Self.isFrontOrBackMatter(fileName: url.deletingPathExtension().lastPathComponent)
             }
             .flatMap { url in
                 do {

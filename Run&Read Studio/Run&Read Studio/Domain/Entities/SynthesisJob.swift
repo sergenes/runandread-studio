@@ -33,3 +33,37 @@ struct SynthesisJob: Codable, Identifiable {
         segments.filter { $0.status == .failed }.count
     }
 }
+
+// MARK: - Recovery
+
+extension SynthesisJob {
+    /// Returns the job as it must look when no generation is running for it.
+    /// Segments caught mid-synthesis and done segments without audio go back to pending.
+    func recoveredAfterInterruption(hasAudio: (SynthesisSegment) -> Bool) -> (job: SynthesisJob, changed: Bool) {
+        var job = self
+        var changed = false
+
+        for index in job.segments.indices {
+            let segment = job.segments[index]
+            let lostAudio = segment.status == .done && !hasAudio(segment)
+
+            if segment.status == .synthesizing || lostAudio {
+                job.segments[index].status = .pending
+                job.segments[index].errorMessage = nil
+                if lostAudio {
+                    job.segments[index].audioAssetPath = nil
+                    job.segments[index].audioDurationSeconds = nil
+                }
+                changed = true
+            }
+        }
+
+        let hasOpenSegments = job.segments.contains { !$0.status.isComplete }
+        if job.status == .running || (job.status == .completed && hasOpenSegments) {
+            job.status = hasOpenSegments ? .paused : .completed
+            changed = true
+        }
+
+        return (job, changed)
+    }
+}

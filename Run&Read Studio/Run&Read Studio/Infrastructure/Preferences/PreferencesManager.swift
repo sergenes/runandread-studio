@@ -28,6 +28,7 @@ class PreferencesManager {
         static let librarySortOrder = "librarySortOrder"
         static let normalizationPreset = "normalizationPreset"
         static let providerEnabledPrefix = "provider.enabled."
+        static let voiceSelectionPrefix = "provider.voice."
         static let providerConfigurationsPrefix = "provider.config."
     }
     
@@ -140,6 +141,25 @@ class PreferencesManager {
             logger.error("Failed to load provider configuration: \(error)")
             return nil
         }
+    }
+
+    // MARK: - Voice Selection Per Provider
+
+    /// The voice and sliders last used with one provider. Each provider keeps its own,
+    /// so switching between Apple and a cloud provider brings back what was set there.
+    struct VoiceSelection: Codable, Equatable {
+        var voiceId: String?
+        var settings: [String: String] = [:]
+    }
+
+    func saveVoiceSelection(_ selection: VoiceSelection, for providerId: String) {
+        guard let data = try? JSONEncoder().encode(selection) else { return }
+        defaults.set(data, forKey: Keys.voiceSelectionPrefix + providerId)
+    }
+
+    func loadVoiceSelection(for providerId: String) -> VoiceSelection? {
+        guard let data = defaults.data(forKey: Keys.voiceSelectionPrefix + providerId) else { return nil }
+        return try? JSONDecoder().decode(VoiceSelection.self, from: data)
     }
 
     // MARK: - Reset

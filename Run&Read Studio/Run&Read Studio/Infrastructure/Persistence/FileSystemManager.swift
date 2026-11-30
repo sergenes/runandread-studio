@@ -81,27 +81,47 @@ class FileSystemManager {
             .appendingPathComponent("segment-\(segmentId.uuidString).mp3")
     }
 
-    private func jobDirectory(for jobId: UUID) -> URL {
-        let tempDir = FileManager.default.temporaryDirectory
+    /// Segment audio for a job lives inside the book directory so it survives
+    /// temp purges and is covered by storage accounting and audio deletion.
+    func jobAudioDirectory(bookId: BookId, jobId: UUID) -> URL {
+        bookDirectory(for: bookId)
+            .appendingPathComponent("audio", isDirectory: true)
+            .appendingPathComponent(jobId.uuidString, isDirectory: true)
+    }
+
+    /// Location used by builds that stored segment audio in the temp directory.
+    private func legacyJobDirectory(for jobId: UUID) -> URL {
+        FileManager.default.temporaryDirectory
             .appendingPathComponent("Run&Read Studio", isDirectory: true)
             .appendingPathComponent("jobs", isDirectory: true)
             .appendingPathComponent(jobId.uuidString, isDirectory: true)
-
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        return tempDir
     }
 
-    func jobAudioFilePath(for jobId: UUID, filename: String) -> URL {
-        jobDirectory(for: jobId).appendingPathComponent(filename)
+    func audioSegmentPath(bookId: BookId, jobId: UUID, segmentId: UUID, fileExtension: String) -> URL {
+        jobAudioDirectory(bookId: bookId, jobId: jobId)
+            .appendingPathComponent("segment-\(segmentId.uuidString).\(fileExtension)")
     }
 
-    func audioSegmentPath(for jobId: UUID, segmentId: UUID, fileExtension: String) -> URL {
-        jobDirectory(for: jobId).appendingPathComponent("segment-\(segmentId.uuidString).\(fileExtension)")
+    /// Finds the audio file of a segment, or nil when it no longer exists on disk.
+    func existingSegmentAudioURL(bookId: BookId, jobId: UUID, filename: String) -> URL? {
+        let candidates = [
+            jobAudioDirectory(bookId: bookId, jobId: jobId).appendingPathComponent(filename),
+            legacyJobDirectory(for: jobId).appendingPathComponent(filename),
+            audioSegmentPath(bookId: bookId, filename: filename)
+        ]
+        return candidates.first { fileManager.fileExists(atPath: $0.path) }
     }
 
-    func audioSegmentPath(for jobId: UUID, segmentId: UUID) -> URL {
-        // Backwards-compatible default. Local Apple TTS writes M4A.
-        audioSegmentPath(for: jobId, segmentId: segmentId, fileExtension: "m4a")
+    func deleteJobAudio(bookId: BookId, jobId: UUID) {
+        try? fileManager.removeItem(at: jobAudioDirectory(bookId: bookId, jobId: jobId))
+        try? fileManager.removeItem(at: legacyJobDirectory(for: jobId))
+    }
+
+    /// True when a stitched audiobook file exists for the book.
+    func hasMergedAudio(bookId: BookId) -> Bool {
+        let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
+        let files = (try? fileManager.contentsOfDirectory(atPath: mergedDir.path)) ?? []
+        return files.contains { $0.hasSuffix(".mp3") || $0.hasSuffix(".m4a") }
     }
 
     /// Returns the path for a segment audio file given bookId and filename
@@ -126,6 +146,14 @@ class FileSystemManager {
         } else {
             return mergedDir.appendingPathComponent("audiobook.\(format)")
         }
+    }
+
+    /// Returns path for one part of a split export. The stem carries the job id
+    /// and the part count, so a cached part is never reused for another split.
+    func mergedPartPath(bookId: BookId, stem: String, fileExtension: String) -> URL {
+        let mergedDir = bookDirectory(for: bookId).appendingPathComponent("merged", isDirectory: true)
+        try? fileManager.createDirectory(at: mergedDir, withIntermediateDirectories: true)
+        return mergedDir.appendingPathComponent("\(stem).\(fileExtension)")
     }
 
     func audioManifestPath(bookId: BookId) -> URL {

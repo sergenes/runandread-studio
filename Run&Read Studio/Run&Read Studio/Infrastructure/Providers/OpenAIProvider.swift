@@ -132,18 +132,7 @@ class OpenAIProvider: TTSProviderAdapter {
         logger.info("Synthesizing \(text.count) characters with OpenAI (voice: \(voice.id), model: \(model))")
 
         // Perform request
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw ProviderError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            if let errorMessage = String(data: data, encoding: .utf8) {
-                logger.error("OpenAI API error: \(errorMessage)")
-            }
-            throw ProviderError.apiError(statusCode: httpResponse.statusCode)
-        }
+        let data = try await ProviderHTTPClient.send(request, providerName: providerName)
 
         let duration = Date().timeIntervalSince(startTime)
 
@@ -201,27 +190,5 @@ class OpenAIProvider: TTSProviderAdapter {
         let charsPerMinute = wordsPerMinute * 5.0
         let minutes = Double(characterCount) / charsPerMinute
         return minutes * 60.0
-    }
-}
-
-// MARK: - Errors
-
-enum ProviderError: LocalizedError {
-    case noAPIKey
-    case invalidResponse
-    case apiError(statusCode: Int)
-    case networkError(Error)
-
-    var errorDescription: String? {
-        switch self {
-        case .noAPIKey:
-            return "No API key configured for this provider"
-        case .invalidResponse:
-            return "Invalid response from provider"
-        case .apiError(let code):
-            return "Provider API error (status: \(code))"
-        case .networkError(let error):
-            return "Network error: \(error.localizedDescription)"
-        }
     }
 }

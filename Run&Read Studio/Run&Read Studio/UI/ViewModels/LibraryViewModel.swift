@@ -110,9 +110,8 @@ class LibraryViewModel {
 
     func deleteBook(_ book: Book) async {
         do {
-            // Check if book has active generation job
-            let jobs = try SynthesisJobRepository.shared.loadAllJobs(for: book.id)
-            if let activeJob = jobs.first(where: { $0.status == .running }) {
+            // Check the live pipeline, not the status on disk, which can be stale after a crash
+            if GenerationPipeline.isGenerating(bookId: book.id) {
                 errorMessage = "Cannot delete book while audio generation is in progress. Please wait for generation to complete or pause it first."
                 logger.warning("Blocked deletion attempt - active job running for book: \(book.title)")
                 return

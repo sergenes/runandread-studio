@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import AVFoundation
 import OSLog
 
 /// Orchestrates the full audiobook generation pipeline with pause/resume capability
@@ -31,7 +32,17 @@ class GenerationPipeline {
 
     // MARK: - State
 
-    private var activeTasks: [UUID: Task<Void, Never>] = [:]
+    /// Books with a generation loop running in this process. The status stored
+    /// on disk can be stale after a crash, this cannot.
+    private static var activeBookIds: Set<BookId> = []
+
+    static func isGenerating(bookId: BookId) -> Bool {
+        activeBookIds.contains(bookId)
+    }
+
+    /// The in-flight segment. Non-nil result means the whole job must stop.
+    private var activeTask: Task<Error?, Never>?
+    private var isProcessing = false
     private var isPaused = false
     private var isCancelled = false
     private var startTime: Date?
@@ -121,12 +132,15 @@ class GenerationPipeline {
 
             // Create segment entities
             for text in textSegments {
-                let segment = SynthesisSegment(
+                var segment = SynthesisSegment(
                     jobId: jobId,
                     pageNumber: page.pageNumber,
                     order: allSegments.count,
                     text: text
                 )
+                if !SynthesisSegment.isSpeakable(text) {
+                    segment.status = .skipped
+                }
                 allSegments.append(segment)
             }
         }
@@ -183,16 +197,24 @@ class GenerationPipeline {
         currentJob = updatedJob
 
         // Start generation
-        try await processSegments(job: updatedJob)
+        try await processSegments()
     }
 
     /// Resume a paused or failed job
     func resumeJob(_ job: SynthesisJob) async throws {
         logger.info("Resuming synthesis job: \(job.id)")
 
+        // A loop that was just paused may still be winding down
+        while isProcessing {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
         // IMPORTANT: Reload job from disk to get latest segment statuses
-        // This ensures we don't lose progress from previous sessions
-        let reloadedJob = try jobRepository.loadJob(for: job.bookId, jobId: job.id)
+        // This ensures we don't lose progress from previous sessions.
+        // Recovery also re-queues segments whose audio file no longer exists.
+        let reloadedJob = try jobRepository.recoverJob(
+            try jobRepository.loadJob(for: job.bookId, jobId: job.id)
+        )
 
         logger.info("Reloaded job from disk: \(reloadedJob.completedSegments) of \(reloadedJob.segments.count) segments completed")
 
@@ -200,11 +222,7 @@ class GenerationPipeline {
         isPaused = false
         isCancelled = false
         startTime = Date()
-
-        // Calculate processed characters from completed segments
-        processedCharacters = reloadedJob.segments
-            .filter { $0.status.isComplete }
-            .reduce(0) { $0 + $1.text.count }
+        processedCharacters = 0
 
         // Update job status to running
         var updatedJob = reloadedJob
@@ -214,7 +232,7 @@ class GenerationPipeline {
         currentJob = updatedJob
 
         // Continue generation (will automatically skip completed segments)
-        try await processSegments(job: updatedJob)
+        try await processSegments()
     }
 
     /// Pause the current job
@@ -223,18 +241,13 @@ class GenerationPipeline {
 
         isPaused = true
 
-        // Cancel all active tasks
-        for (_, task) in activeTasks {
-            task.cancel()
-        }
-        activeTasks.removeAll()
+        let inFlight = activeTask
+        inFlight?.cancel()
 
-        // Update job status
-        guard var job = currentJob else { return }
-        job.status = .paused
-        try jobRepository.saveJob(job, for: job.bookId)
+        updateJob { $0.status = .paused }
 
-        currentJob = job
+        // The in-flight segment records its own outcome into currentJob
+        _ = await inFlight?.value
     }
 
     /// Cancel the current job
@@ -243,65 +256,87 @@ class GenerationPipeline {
 
         isCancelled = true
 
-        // Cancel all active tasks
-        for (_, task) in activeTasks {
-            task.cancel()
+        let inFlight = activeTask
+        inFlight?.cancel()
+
+        updateJob { job in
+            job.status = .canceled
+            for index in job.segments.indices where job.segments[index].status == .synthesizing {
+                job.segments[index].status = .pending
+            }
         }
-        activeTasks.removeAll()
 
-        // Update job status
-        guard var job = currentJob else { return }
-        job.status = .canceled
-        try jobRepository.saveJob(job, for: job.bookId)
-
+        // With no current job the in-flight segment has nothing left to write to
         currentJob = nil
+
+        _ = await inFlight?.value
+    }
+
+    // MARK: - Job State
+
+    /// `currentJob` is the only copy of the job that gets mutated and saved.
+    /// Every change goes through here, so a pause or cancel is never
+    /// overwritten by a segment that finishes later.
+    private func updateJob(_ mutate: (inout SynthesisJob) -> Void) {
+        guard var job = currentJob else { return }
+        mutate(&job)
+        currentJob = job
+
+        do {
+            try jobRepository.saveJob(job, for: job.bookId)
+        } catch {
+            logger.error("Failed to save job: \(error)")
+        }
+    }
+
+    private func updateSegment(_ segmentId: UUID, _ mutate: (inout SynthesisSegment) -> Void) {
+        updateJob { job in
+            guard let index = job.segments.firstIndex(where: { $0.id == segmentId }) else { return }
+            mutate(&job.segments[index])
+        }
     }
 
     // MARK: - Segment Processing
 
-    private func processSegments(job: SynthesisJob) async throws {
-        let concurrencyLimit = PreferencesManager.shared.recommendedConcurrency(for: job.providerId)
-        logger.info("Processing segments with concurrency limit: \(concurrencyLimit)")
+    private func processSegments() async throws {
+        guard let job = currentJob else { return }
 
-        var job = job
-
-        // Get pending segments
-        let pendingSegments = job.segments.filter { $0.status == .pending || $0.status == .failed }
-
-        for segment in pendingSegments {
-            // Check if paused or cancelled
-            if isPaused {
-                logger.info("Job paused, stopping segment processing")
-                return
-            }
-
-            if isCancelled {
-                logger.info("Job cancelled, stopping segment processing")
-                return
-            }
-
-            // Wait if we're at concurrency limit
-            while activeTasks.count >= concurrencyLimit {
-                try await Task.sleep(for: .milliseconds(100))
-            }
-
-            // Start segment synthesis
-            let task = Task {
-                await processSegment(segment, in: &job)
-            }
-
-            activeTasks[segment.id] = task
-
-            // Wait for task to complete
-            await task.value
-            activeTasks.removeValue(forKey: segment.id)
+        isProcessing = true
+        GenerationPipeline.activeBookIds.insert(job.bookId)
+        // A long book takes hours. Keep the Mac awake and the app out of App Nap.
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled],
+            reason: "Generating audiobook"
+        )
+        defer {
+            ProcessInfo.processInfo.endActivity(activity)
+            GenerationPipeline.activeBookIds.remove(job.bookId)
+            isProcessing = false
         }
 
-        // Wait for all remaining tasks
-        for (_, task) in activeTasks {
-            await task.value
+        var attempted: Set<UUID> = []
+        var abortError: Error?
+
+        while !isPaused, !isCancelled, let segment = nextSegment(excluding: attempted) {
+            attempted.insert(segment.id)
+
+            guard SynthesisSegment.isSpeakable(segment.text) else {
+                updateSegment(segment.id) {
+                    $0.status = .skipped
+                    $0.errorMessage = nil
+                }
+                continue
+            }
+
+            let task = Task { await processSegment(segment.id) }
+            activeTask = task
+            abortError = await task.value
+            activeTask = nil
+
+            if abortError != nil {
+                break
+            }
         }
-        activeTasks.removeAll()
 
         // Don't update status if we paused or cancelled - status already set
         if isPaused || isCancelled {
@@ -309,101 +344,147 @@ class GenerationPipeline {
             return
         }
 
-        // Check if job is complete
-        if resumptionPolicy.isJobComplete(job: job) {
-            job.status = .completed
-            logger.info("Job completed successfully")
-        } else {
-            job.status = .failed
-            logger.warning("Job failed with incomplete segments")
+        updateJob { job in
+            if resumptionPolicy.isJobComplete(job: job) {
+                job.status = .completed
+                logger.info("Job completed successfully")
+            } else {
+                job.status = .failed
+                logger.warning("Job failed with incomplete segments")
+            }
         }
 
-        try jobRepository.saveJob(job, for: job.bookId)
-        currentJob = job
+        if let abortError {
+            throw abortError
+        }
     }
 
-    private func processSegment(_ segment: SynthesisSegment, in job: inout SynthesisJob) async {
-        let totalSegments = job.segments.count
-        logger.debug("Processing segment \(segment.order + 1)/\(totalSegments)")
+    /// Next segment to synthesize. A failed segment is tried once per run,
+    /// a segment the user reset to pending is picked up again.
+    private func nextSegment(excluding attempted: Set<UUID>) -> SynthesisSegment? {
+        currentJob?.segments.first { segment in
+            segment.status == .pending || (segment.status == .failed && !attempted.contains(segment.id))
+        }
+    }
 
-        // Find segment in job
-        guard let index = job.segments.firstIndex(where: { $0.id == segment.id }) else {
-            return
+    /// - Returns: an error when the job cannot continue (rejected credentials), otherwise nil
+    private func processSegment(_ segmentId: UUID) async -> Error? {
+        guard let job = currentJob,
+              let segment = job.segments.first(where: { $0.id == segmentId }) else {
+            return nil
         }
 
-        var segment = segment
-        segment.status = .synthesizing
-        segment.attemptCount += 1
-        job.segments[index] = segment
+        logger.debug("Processing segment \(segment.order + 1)/\(job.segments.count)")
 
-        // Save progress and update UI immediately
-        do {
-            try jobRepository.saveJob(job, for: job.bookId)
-        } catch {
-            logger.error("Failed to save job when starting segment: \(error)")
+        updateSegment(segmentId) {
+            $0.status = .synthesizing
+            $0.errorMessage = nil
         }
+        currentSegmentIndex = segment.order
 
-        await MainActor.run {
-            // Force a new instance to trigger @Observable updates
-            currentJob = job
-            currentSegmentIndex = segment.order
-        }
+        var attempt = 0
+        while true {
+            attempt += 1
+            updateSegment(segmentId) { $0.attemptCount += 1 }
 
-        do {
-            // Synthesize audio
-            let audioURL = try await synthesizeSegment(segment, providerId: job.providerId, voiceId: job.voiceId, settings: job.settings)
+            do {
+                let audioURL = try await synthesizeSegment(
+                    segment,
+                    bookId: job.bookId,
+                    providerId: job.providerId,
+                    voiceId: job.voiceId,
+                    settings: job.settings
+                )
 
-            // Update segment
-            segment.status = .done
-            segment.audioAssetPath = audioURL.lastPathComponent
-            segment.errorMessage = nil
+                // Unreadable audio would only surface later as a failed export
+                guard let duration = await audioDuration(of: audioURL) else {
+                    try? FileManager.default.removeItem(at: audioURL)
+                    throw GenerationError.unreadableAudio
+                }
 
-            // Update statistics
-            processedCharacters += segment.text.count
-            if let start = startTime {
-                let elapsed = Date().timeIntervalSince(start)
-                let throughput = Double(processedCharacters) / elapsed
-                await MainActor.run {
-                    throughputCharsPerSecond = throughput
+                updateSegment(segmentId) {
+                    $0.status = .done
+                    $0.audioAssetPath = audioURL.lastPathComponent
+                    $0.audioDurationSeconds = duration
+                    $0.errorMessage = nil
+                }
+                updateStatistics(completedCharacters: segment.text.count)
 
-                    // Calculate remaining time
-                    let remainingChars = job.segments
-                        .filter { $0.status != .done && $0.status != .skipped }
-                        .reduce(0) { $0 + $1.text.count }
+                logger.info("Segment \(segment.order + 1) completed successfully")
+                return nil
 
-                    if throughput > 0 {
-                        estimatedRemainingSeconds = Double(remainingChars) / throughput
+            } catch {
+                // Interrupted by pause or cancel: not a failure, the segment is simply not done
+                if isPaused || isCancelled {
+                    updateSegment(segmentId) { $0.status = .pending }
+                    return nil
+                }
+
+                logger.error("Segment \(segment.order + 1) failed (attempt \(attempt)): \(error.localizedDescription)")
+
+                switch SynthesisFailureClassifier.action(for: error) {
+                case .abortJob:
+                    markFailed(segmentId, error: error)
+                    return error
+
+                case .retry(let retryAfter) where attempt < resumptionPolicy.maxAttemptsPerRun:
+                    let delay = retryAfter ?? resumptionPolicy.retryDelay(for: attempt - 1)
+                    logger.info("Retrying segment \(segment.order + 1) in \(delay)s")
+                    do {
+                        try await Task.sleep(for: .seconds(delay))
+                    } catch {
+                        updateSegment(segmentId) { $0.status = .pending }
+                        return nil
                     }
+
+                case .retry, .fail, .cancelled:
+                    markFailed(segmentId, error: error)
+                    return nil
                 }
             }
-
-            logger.info("Segment \(segment.order + 1) completed successfully")
-
-        } catch {
-            logger.error("Segment \(segment.order + 1) failed: \(error.localizedDescription)")
-
-            segment.status = .failed
-            segment.errorMessage = error.localizedDescription
         }
+    }
 
-        // Update job with completed/failed segment
-        job.segments[index] = segment
-        
-        // Save immediately after completion
-        do {
-            try jobRepository.saveJob(job, for: job.bookId)
-        } catch {
-            logger.error("Failed to save job after segment completion: \(error)")
+    private func markFailed(_ segmentId: UUID, error: Error) {
+        updateSegment(segmentId) {
+            $0.status = .failed
+            $0.errorMessage = error.localizedDescription
         }
+    }
 
-        // Force UI update by creating a new job instance
-        await MainActor.run {
-            currentJob = job
+    private func updateStatistics(completedCharacters: Int) {
+        // Only characters from this run count, otherwise a resumed job reports an inflated speed
+        processedCharacters += completedCharacters
+
+        guard let start = startTime, let job = currentJob else { return }
+
+        let elapsed = Date().timeIntervalSince(start)
+        guard elapsed > 0 else { return }
+
+        let throughput = Double(processedCharacters) / elapsed
+        throughputCharsPerSecond = throughput
+
+        let remainingChars = job.segments
+            .filter { !$0.status.isComplete }
+            .reduce(0) { $0 + $1.text.count }
+
+        if throughput > 0 {
+            estimatedRemainingSeconds = Double(remainingChars) / throughput
         }
+    }
+
+    /// Measured duration of a finished segment file, nil when it cannot be decoded
+    private func audioDuration(of url: URL) async -> Double? {
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let duration = try? await asset.load(.duration) else { return nil }
+
+        let seconds = duration.seconds
+        return seconds.isFinite && seconds > 0 ? seconds : nil
     }
 
     private func synthesizeSegment(
         _ segment: SynthesisSegment,
+        bookId: BookId,
         providerId: String,
         voiceId: String,
         settings: [String: String]
@@ -412,18 +493,26 @@ class GenerationPipeline {
 
         // Determine output path. The file extension must match the actual bytes we write,
         // otherwise AVFoundation may fail to load the audio later (stitching/export).
-        let outputURL: URL
+        let fileExtension: String
         if isLocalProvider {
-            outputURL = fileSystemManager.audioSegmentPath(for: segment.jobId, segmentId: segment.id, fileExtension: "m4a")
+            fileExtension = "m4a"
+        } else if providerId == "openai" {
+            fileExtension = (settings["response_format"] ?? "mp3").lowercased()
         } else {
-            let ext: String
-            if providerId == "openai" {
-                ext = (settings["response_format"] ?? "mp3").lowercased()
-            } else {
-                ext = "mp3"
-            }
-            outputURL = fileSystemManager.audioSegmentPath(for: segment.jobId, segmentId: segment.id, fileExtension: ext)
+            fileExtension = "mp3"
         }
+
+        let outputURL = fileSystemManager.audioSegmentPath(
+            bookId: bookId,
+            jobId: segment.jobId,
+            segmentId: segment.id,
+            fileExtension: fileExtension
+        )
+
+        try FileManager.default.createDirectory(
+            at: outputURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
 
         // Route to appropriate provider
         if isLocalProvider {
@@ -456,33 +545,28 @@ class GenerationPipeline {
             throw GenerationError.providerNotFound
         }
 
-        // Get voice
-        let voices = provider.fetchVoices()
-        guard let voice = voices.first(where: { $0.id == voiceId }) else {
+        guard let voice = provider.voice(withId: voiceId) else {
             throw GenerationError.voiceNotFound
         }
 
         // Parse settings
-        let localSettings = LocalTTSSettings(
-            rate: Float(settings["rate"] ?? "1.0") ?? 1.0,
-            pitch: Float(settings["pitch"] ?? "0.0") ?? 0.0,
-            volume: Float(settings["volume"] ?? "0.8") ?? 0.8
-        )
+        let localSettings = LocalTTSSettings.fromDictionary(settings)
 
         // Synthesize
         let result = try await provider.synthesize(text: segment.text, voice: voice, settings: localSettings)
 
         // Move file to final location
-        try FileManager.default.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-
         if FileManager.default.fileExists(atPath: outputURL.path) {
             try FileManager.default.removeItem(at: outputURL)
         }
 
         try FileManager.default.moveItem(at: result.audioFileURL, to: outputURL)
+
+        // The provider rendered into its own temp folder. Remove it once it is empty.
+        let renderDirectory = result.audioFileURL.deletingLastPathComponent()
+        if (try? FileManager.default.contentsOfDirectory(atPath: renderDirectory.path))?.isEmpty == true {
+            try? FileManager.default.removeItem(at: renderDirectory)
+        }
 
         return outputURL
     }
@@ -498,8 +582,8 @@ class GenerationPipeline {
             throw GenerationError.providerNotFound
         }
 
-        // Get voice
-        let voices = try await provider.fetchVoices()
+        // Cached per session, so this is not a network call for every segment
+        let voices = try await providerManager.fetchVoices(for: providerId)
         guard let voice = voices.first(where: { $0.id == voiceId }) else {
             throw GenerationError.voiceNotFound
         }
@@ -514,13 +598,11 @@ class GenerationPipeline {
         // Synthesize
         let result = try await provider.synthesize(text: segment.text, voice: voice, settings: enhancedSettings)
 
-        // Write audio data to file
-        try FileManager.default.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
+        guard !result.audioData.isEmpty else {
+            throw ProviderError.invalidResponse
+        }
 
-        try result.audioData.write(to: outputURL)
+        try result.audioData.write(to: outputURL, options: .atomic)
 
         return outputURL
     }
@@ -529,45 +611,34 @@ class GenerationPipeline {
 
     /// Retry a failed segment
     func retrySegment(_ segmentId: UUID) async throws {
-        guard var job = currentJob else {
+        guard let job = currentJob else {
             throw GenerationError.noActiveJob
         }
 
-        guard let index = job.segments.firstIndex(where: { $0.id == segmentId }) else {
+        guard let segment = job.segments.first(where: { $0.id == segmentId }) else {
             throw GenerationError.segmentNotFound
         }
 
-        var segment = job.segments[index]
-
         // Reset segment to pending
-        segment.status = .pending
-        segment.errorMessage = nil
-        job.segments[index] = segment
-
-        // Save job
-        try jobRepository.saveJob(job, for: job.bookId)
-        currentJob = job
+        updateSegment(segmentId) {
+            $0.status = .pending
+            $0.errorMessage = nil
+        }
 
         logger.info("Segment \(segment.order + 1) reset for retry")
     }
 
     /// Skip a failed segment
     func skipSegment(_ segmentId: UUID) async throws {
-        guard var job = currentJob else {
+        guard let job = currentJob else {
             throw GenerationError.noActiveJob
         }
 
-        guard let index = job.segments.firstIndex(where: { $0.id == segmentId }) else {
+        guard let segment = job.segments.first(where: { $0.id == segmentId }) else {
             throw GenerationError.segmentNotFound
         }
 
-        var segment = job.segments[index]
-        segment.status = .skipped
-        job.segments[index] = segment
-
-        // Save job
-        try jobRepository.saveJob(job, for: job.bookId)
-        currentJob = job
+        updateSegment(segmentId) { $0.status = .skipped }
 
         logger.info("Segment \(segment.order + 1) skipped")
     }
@@ -581,6 +652,7 @@ enum GenerationError: LocalizedError {
     case noActiveJob
     case segmentNotFound
     case jobNotReady
+    case unreadableAudio
 
     var errorDescription: String? {
         switch self {
@@ -594,6 +666,8 @@ enum GenerationError: LocalizedError {
             return "Audio segment not found. The generation may have been interrupted."
         case .jobNotReady:
             return "Cannot start generation. Please configure a voice profile first by generating a sample."
+        case .unreadableAudio:
+            return "The provider returned audio that could not be read."
         }
     }
     
@@ -609,6 +683,8 @@ enum GenerationError: LocalizedError {
             return "Try restarting the generation or contact support if the issue persists."
         case .jobNotReady:
             return "Generate a sample first to configure voice settings for this book."
+        case .unreadableAudio:
+            return "Retry the segment. If it keeps failing, try a different voice or provider."
         }
     }
 }

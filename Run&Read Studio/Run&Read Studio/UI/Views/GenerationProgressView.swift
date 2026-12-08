@@ -16,6 +16,8 @@ struct GenerationProgressView: View {
     let providerId: String
     let voiceId: String
     let settings: [String: String]
+    /// When set, this job is continued instead of starting a new one
+    var resumingJob: SynthesisJob? = nil
 
     var body: some View {
         ZStack {
@@ -44,12 +46,16 @@ struct GenerationProgressView: View {
             .shadow(color: .black.opacity(0.3), radius: 20, x: 0, y: 10)
         }
         .task {
-            await viewModel.startJob(
-                for: book,
-                providerId: providerId,
-                voiceId: voiceId,
-                settings: settings
-            )
+            if let resumingJob {
+                await viewModel.resumeJob(resumingJob)
+            } else {
+                await viewModel.startJob(
+                    for: book,
+                    providerId: providerId,
+                    voiceId: voiceId,
+                    settings: settings
+                )
+            }
         }
     }
 

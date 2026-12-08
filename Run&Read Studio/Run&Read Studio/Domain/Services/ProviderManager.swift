@@ -147,7 +147,12 @@ class ProviderManager {
     // MARK: - API Key Management
 
     func saveAPIKey(_ key: String, for providerId: String) throws {
-        try KeychainManager.shared.saveAPIKey(key, for: providerId)
+        // A pasted key often carries a trailing newline, which breaks the auth header
+        let trimmedKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else {
+            throw KeychainError.invalidData
+        }
+        try KeychainManager.shared.saveAPIKey(trimmedKey, for: providerId)
 
         if var config = configurations[providerId] {
             config.hasAPIKey = true
@@ -236,6 +241,11 @@ class ProviderManager {
     }
 
     // Synchronous voice fetching for local providers
+    /// Forget cached voices, for example after the user installed system voices
+    func invalidateVoiceCache(for providerId: String) {
+        voiceCache.removeValue(forKey: providerId)
+    }
+
     func fetchLocalVoices(for providerId: String) -> [Voice] {
         if let cached = voiceCache[providerId] {
             return cached

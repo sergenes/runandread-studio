@@ -48,8 +48,13 @@ class AudioPlayerService: NSObject {
     
     // MARK: - Playback Control
     
-    /// Loads an audiobook for playback
-    func loadAudiobook(bookId: BookId) async throws {
+    /// Loads an audiobook for playback. The whole-book file is stitched from the
+    /// generated segments when it is missing or stale, so a finished book plays
+    /// without being exported first. A valid stitched file is reused.
+    func loadAudiobook(
+        bookId: BookId,
+        progressHandler: ((Double) -> Void)? = nil
+    ) async throws {
         logger.info("Loading audiobook for playback: \(bookId.value)")
         
         // Stop current playback (this also saves the position of the previous book)
@@ -61,23 +66,14 @@ class AudioPlayerService: NSObject {
         currentTime = 0
         currentPageNumber = 1
         
-        // Load manifest
-        let manifestPath = fileSystemManager.audioManifestPath(bookId: bookId)
-        guard FileManager.default.fileExists(atPath: manifestPath.path) else {
-            throw AudioPlayerError.manifestNotFound
-        }
-        
-        let manifestData = try Data(contentsOf: manifestPath)
-        let decoder = JSONDecoder()
-        let loadedManifest = try decoder.decode(AudioManifest.self, from: manifestData)
-        self.manifest = loadedManifest
-        
-        // Load audio file
-        let audioPath = fileSystemManager.mergedAudioPath(
+        let stitcher = AudioStitchingService(fileSystemManager: fileSystemManager)
+        let (audioPath, loadedManifest) = try await stitcher.stitchBook(
             bookId: bookId,
-            format: loadedManifest.format
+            outputFormat: .m4a,
+            progressHandler: progressHandler
         )
-        
+        self.manifest = loadedManifest
+
         guard FileManager.default.fileExists(atPath: audioPath.path) else {
             throw AudioPlayerError.audioFileNotFound
         }
@@ -319,14 +315,11 @@ extension AudioPlayerService: AVAudioPlayerDelegate {
 // MARK: - Errors
 
 enum AudioPlayerError: LocalizedError {
-    case manifestNotFound
     case audioFileNotFound
     case noBookLoaded
     
     var errorDescription: String? {
         switch self {
-        case .manifestNotFound:
-            return "Audio manifest not found. Please generate the audiobook first."
         case .audioFileNotFound:
             return "Audio file not found. Please generate the audiobook first."
         case .noBookLoaded:

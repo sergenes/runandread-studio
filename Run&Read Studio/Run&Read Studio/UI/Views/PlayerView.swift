@@ -351,11 +351,20 @@ struct PlayerView: View {
     
     private var loadingView: some View {
         VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.5)
-            Text("Loading audiobook...")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+            if let progress = viewModel.preparingProgress {
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
+                    .frame(maxWidth: 360)
+                Text("Preparing audiobook for playback... \(Int(progress * 100))%")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            } else {
+                ProgressView()
+                    .scaleEffect(1.5)
+                Text("Loading audiobook...")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

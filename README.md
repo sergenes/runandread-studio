@@ -19,6 +19,7 @@ The app passes the complete **happy flow** and does what it is intended to do: *
 
 - Mac App Store: [Download Run And Read Studio](https://apps.apple.com/app/run-read-studio/id6759672375)
 - TestFlight: [Join the beta](#) (coming soon)
+- What's new: [Changelog](CHANGELOG.md)
 
 <div align="center">
   <img src="./assets/screenshot.png" width="600" alt="Run&Read Studio Screenshot Placeholder">

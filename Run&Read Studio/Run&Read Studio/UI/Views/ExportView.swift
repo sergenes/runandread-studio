@@ -5,16 +5,13 @@
 //  Export interface for audiobooks
 //
 
+import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ExportView: View {
     @State private var viewModel: ExportViewModel
     @Environment(\.dismiss) private var dismiss
     let book: Book
-
-    @State private var showingFilePicker = false
-    @State private var selectedDestination: URL?
 
     init(book: Book) {
         self.book = book
@@ -40,13 +37,6 @@ struct ExportView: View {
         .frame(width: 600, height: 500)
         .task {
             viewModel.loadBook(book)
-        }
-        .onChange(of: selectedDestination) { _, newValue in
-            if let url = newValue {
-                Task {
-                    await viewModel.export(to: url)
-                }
-            }
         }
     }
     
@@ -101,9 +91,7 @@ struct ExportView: View {
                 HStack {
                     Spacer()
                     // Export button
-                    Button(action: {
-                        showingFilePicker = true
-                    }) {
+                    Button(action: chooseDestination) {
                         HStack {
                             Image(systemName: "square.and.arrow.up")
                             Text("Export")
@@ -113,20 +101,6 @@ struct ExportView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .disabled(!viewModel.canExport)
-                    .fileExporter(
-                        isPresented: $showingFilePicker,
-                        item: ExportItem(name: sanitizeFilename(book.title)),
-                        contentTypes: [.folder],
-                        defaultFilename: sanitizeFilename(book.title)
-                    ) { result in
-                        switch result {
-                        case .success(let url):
-                            // Use the selected folder directly
-                            selectedDestination = url
-                        case .failure(let error):
-                            viewModel.errorMessage = error.localizedDescription
-                        }
-                    }
                     Spacer()
                 }
                 if let error = viewModel.errorMessage {
@@ -335,7 +309,34 @@ struct ExportView: View {
     }
     
     // MARK: - Helpers
-    
+
+    /// Asks where to put the export folder. The export writes one or more files,
+    /// so the panel only names a folder and ExportService creates it.
+    /// SwiftUI's fileExporter cannot do this: it must write a document itself,
+    /// and writing an empty document typed as a folder fails on macOS 15
+    /// with FileExportOperation.Error 0 before the export starts.
+    private func chooseDestination() {
+        let panel = NSSavePanel()
+        panel.title = "Export Audiobook"
+        panel.message = "The audiobook files are saved in a new folder with this name."
+        panel.prompt = "Export"
+        panel.nameFieldLabel = "Folder name:"
+        panel.nameFieldStringValue = sanitizeFilename(book.title)
+        panel.canCreateDirectories = true
+
+        let handler: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let url = panel.url else { return }
+            Task {
+                await viewModel.export(to: url)
+            }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: handler)
+        } else {
+            panel.begin(completionHandler: handler)
+        }
+    }
+
     private func sanitizeFilename(_ filename: String) -> String {
         let invalidCharacters = CharacterSet(charactersIn: ":/\\?%*|\"<>")
         return filename
@@ -400,17 +401,6 @@ private struct SummaryRow: View {
             Text(value)
                 .font(.subheadline)
                 .fontWeight(.medium)
-        }
-    }
-}
-
-// Helper for file exporter
-private struct ExportItem: Transferable {
-    let name: String
-    
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .folder) { item in
-            Data()
         }
     }
 }

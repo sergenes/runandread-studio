@@ -49,8 +49,6 @@ class ExportService {
     ) async throws -> [URL] {
         logger.info("Exporting as audio format: \(job.audioFormat.rawValue)")
         
-        // Check if already stitched
-        let manifestPath = fileSystemManager.audioManifestPath(bookId: job.bookId)
         var audioURLs: [(URL, AudioManifest, Int)]
         
         if job.numberOfParts > 1 {
@@ -75,11 +73,7 @@ class ExportService {
             audioURLs = [(audioURL, manifest, 1)]
         }
 
-        // Ensure destination directory exists - remove if exists first to handle overwrites
-        if FileManager.default.fileExists(atPath: destinationURL.path) {
-            try FileManager.default.removeItem(at: destinationURL)
-        }
-        try FileManager.default.createDirectory(at: destinationURL, withIntermediateDirectories: true, attributes: nil)
+        try prepareDestinationFolder(destinationURL)
 
         // Copy to destination
         var exportedURLs: [URL] = []
@@ -127,10 +121,8 @@ class ExportService {
         logger.info("Exporting as RANDR format")
 
         let book = try bookRepository.load(bookId: job.bookId)
-        let baseFilename = sanitizeFilename(book.title)
 
         // Stitch audio if needed - RANDR format requires MP3
-        let manifestPath = fileSystemManager.audioManifestPath(bookId: job.bookId)
         var audioURLs: [(URL, AudioManifest, Int)]
 
         if job.numberOfParts > 1 {
@@ -153,20 +145,12 @@ class ExportService {
             audioURLs = [(audioURL, manifest, 1)]
         }
 
-        // Ensure destination directory exists - remove if exists first to handle overwrites
-        if FileManager.default.fileExists(atPath: destinationURL.path) {
-            try FileManager.default.removeItem(at: destinationURL)
-        }
-        try FileManager.default.createDirectory(at: destinationURL, withIntermediateDirectories: true, attributes: nil)
+        try prepareDestinationFolder(destinationURL)
 
         // Create RANDR packages
         var exportedURLs: [URL] = []
 
         for (audioURL, manifest, partNumber) in audioURLs {
-            // Update progress for each package starting from 0.7
-            let packageStartIndex = Double(partNumber - 1) / Double(audioURLs.count)
-            let packageProgressScale = 1.0 / Double(audioURLs.count)
-            
             let randrURL = try createRANDRPackage(
                 book: book,
                 audioURL: audioURL,
@@ -273,7 +257,19 @@ class ExportService {
     }
     
     // MARK: - Helpers
-    
+
+    /// Creates the export folder. An existing folder is kept, with everything
+    /// already in it: the export replaces only its own files. A file with the
+    /// same name is replaced, the save panel already asked the user about that.
+    private func prepareDestinationFolder(_ url: URL) throws {
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
+            if isDirectory.boolValue { return }
+            try FileManager.default.removeItem(at: url)
+        }
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+
     private func sanitizeFilename(_ filename: String) -> String {
         let invalidCharacters = CharacterSet(charactersIn: ":/\\?%*|\"<>").union(.whitespacesAndNewlines)
         return filename

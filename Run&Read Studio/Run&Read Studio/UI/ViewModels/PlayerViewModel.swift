@@ -13,6 +13,8 @@ import OSLog
 class PlayerViewModel {
     var book: Book?
     var isLoading = false
+    /// Progress of stitching the whole-book file, nil while nothing is stitched
+    var preparingProgress: Double?
     var errorMessage: String?
     var bookmarks: [Bookmark] = []
     var showBookmarkSheet = false
@@ -75,9 +77,17 @@ class PlayerViewModel {
         self.book = book
         isLoading = true
         errorMessage = nil
-        
+        preparingProgress = nil
+        defer { preparingProgress = nil }
+
         do {
-            try await audioPlayer.loadAudiobook(bookId: book.id)
+            try await audioPlayer.loadAudiobook(bookId: book.id) { [weak self] progress in
+                Task { @MainActor [weak self] in
+                    // Cached files report 1.0 at once, no need to show a bar for them
+                    guard let self, self.isLoading, progress < 1 else { return }
+                    self.preparingProgress = progress
+                }
+            }
             loadBookmarks()
             isLoading = false
             logger.info("Book loaded in player: \(book.title)")

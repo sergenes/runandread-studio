@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://developer.apple.com/macos/)
 [![Swift: 5.9+](https://img.shields.io/badge/Swift-5.9+-F05138.svg)](https://swift.org)
-[![Version](https://img.shields.io/badge/Version-Beta-orange)](https://github.com/sergenes/runandread-studio)
+[![Mac App Store](https://img.shields.io/itunes/v/6759672375?label=Mac%20App%20Store&logo=apple)](https://apps.apple.com/app/run-read-studio/id6759672375)
 
 **Related Projects:** [iOS Version](https://github.com/answersolutionsapps/runandread-ios) | [Android Version](https://github.com/answersolutionsapps/runandread-android) | [Audiobook Pipeline](https://github.com/sergenes/runandread-audiobook)
 
@@ -19,6 +19,7 @@ The app passes the complete **happy flow** and does what it is intended to do: *
 
 - Mac App Store: [Download Run And Read Studio](https://apps.apple.com/app/run-read-studio/id6759672375)
 - TestFlight: [Join the beta](#) (coming soon)
+- What's new: [Changelog](CHANGELOG.md)
 
 <div align="center">
   <img src="./assets/screenshot.png" width="600" alt="Run&Read Studio Screenshot Placeholder">
@@ -43,21 +44,22 @@ Run&Read Studio exports audiobooks in the custom `.randr` format, optimized for 
 
 ## Why Run&Read Studio?
 
-We believe that great literature and valuable information should be accessible to everyone. Run&Read Studio was created to make high-quality audiobook generation available to more people at home—especially those who may not know how to run Python scripts or complex command-line pipelines. By providing a professional, easy-to-use macOS interface, we're bringing the power of advanced Text-to-Speech technology to your personal library, allowing you to listen to your digital content while you're on the go—whether you're exercising, commuting, or simply relaxing.
+We believe that great literature and valuable information should be accessible to everyone. Run&Read Studio was created to make high-quality audiobook generation available to more people at home, especially those who may not know how to run Python scripts or complex command-line pipelines. By providing a professional, easy-to-use macOS interface, we're bringing the power of advanced Text-to-Speech technology to your personal library, allowing you to listen to your digital content while you're on the go, whether you're exercising, commuting, or simply relaxing.
 
 ## Key Features
 
 - **Document Import**: Support for EPUB, PDF, and plain text files.
 - **Local & Cloud TTS**:
   - **Apple TTS**: Built-in, free, and offline-capable using system voices.
-  - **Cloud Providers**: Integration with OpenAI and ElevenLabs for premium voice quality.
+  - **Cloud Providers**: Integration with OpenAI, ElevenLabs and Deepgram for premium voice quality.
 
 - **Workflow Management**:
   - **Starting Point Selection**: Choose exactly where to begin conversion (skip front matter).
   - **Sampling**: Generate short audio previews to verify voice and settings.
   - **Estimation**: Accurate time and cost estimates before starting full generation.
   - **Resumable Processing**: Pause and resume generation at any time without losing progress.
-- **Export Options**: Export to standard MP3 or the optimized `.randr` archive for mobile playback.
+- **Built-in Player**: Listen to the whole finished book in the app, with bookmarks and page navigation.
+- **Export Options**: Export to M4A or MP3, or to the optimized `.randr` archive for mobile playback, as one file or split into parts.
 
 ---
 
@@ -97,17 +99,17 @@ Detailed progress can be tracked in the [Milestones Document](./Run&Read%20Studi
 
 ## Requirements
 
-- **macOS**: 14.0 (Sonoma) or later.
-- **Xcode**: 15.0 or later.
-- **Swift**: 5.9+.
+- **macOS**: 15.6 or later.
+- **Xcode**: 26.2 or later (to build from source).
+- **Swift**: 5 language mode.
 
 ## Installation & Build
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/answersolutions/runandread-studio.git
+   git clone https://github.com/sergenes/runandread-studio.git
    ```
-2. Open `Run&Read Studio.xcodeproj` in Xcode.
+2. Open `Run&Read Studio/Run&Read Studio.xcodeproj` in Xcode.
 3. Ensure you have a valid development team selected for code signing.
 4. Build and run the `Run&Read Studio` scheme.
 
@@ -140,7 +142,7 @@ To use cloud-based TTS providers, you'll need to obtain API keys from the respec
 
 ## Privacy & Security
 
-Run&Read Studio is designed with privacy in mind. Local synthesis using Apple TTS remains entirely on your device. For cloud providers (OpenAI/ElevenLabs), only the text segments required for synthesis are transmitted. API keys are stored securely in the macOS Keychain.
+Run&Read Studio is designed with privacy in mind. Local synthesis using Apple TTS remains entirely on your device. For cloud providers (OpenAI, ElevenLabs, Deepgram), only the text segments required for synthesis are transmitted. API keys are stored securely in the macOS Keychain.
 
 ## Legal & Copyright Notice
 
@@ -155,8 +157,8 @@ Thank you for choosing Run&Read. We hope our app enriches your daily routine by 
 ## Contributing
 
 Contributions are welcome. Before submitting a pull request, please review:
-- [Architecture Specification](./Run&Read%20Studio/docs/spec.md) — system design, domain model, and architectural decisions
-- [Documentation Index](./Run&Read%20Studio/docs/README.md) — all project docs including milestone summaries and development process
+- [Architecture Specification](./Run&Read%20Studio/docs/spec.md): system design, domain model, and architectural decisions
+- [Documentation Index](./Run&Read%20Studio/docs/README.md): all project docs including milestone summaries and development process
 
 ## Contact
 
